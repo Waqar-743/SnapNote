@@ -56,8 +56,12 @@ You copy a useful command, a paragraph from an article, a screenshot, or a messa
 - **Folders, Sessions & Favorites** — Park long-term projects in folders, group research into sessions, and star favorites so clearing history always preserves what matters.
 - **Reusable Snippet Templates** — Turn recurring replies or commands into templates with `{{variables}}`; SnapNote prompts for each variable in a clean modal while keeping the original template untouched.
 - **Rich-Text Notes Editor** — Built on [TipTap](https://tiptap.dev/) with headings, lists, task checklists, blockquotes, code blocks, undo/redo, and direct image paste with inline OCR and undoable image removal.
-- **Built-In Image Tools & Offline OCR** — Crop and annotate screenshots, pin reference images above other windows, and extract searchable text locally using optional [Tesseract OCR](https://github.com/tesseract-ocr/tesseract).
-- **Optional AES-256 Vault & Encrypted Backups** — Lock the local workspace at rest with AES-256-GCM + PBKDF2-SHA256, and export or merge-import plain or password-encrypted JSON backups anytime.
+- **Paste Into the App You're Using** — Send any clip straight into the app you were working in, paste the clipboard as plain text with `Ctrl + Alt + V`, and drive Quick Access entirely from the keyboard (`↑ ↓`, `Enter`, `Ctrl + 1…9`).
+- **Snippet Expansion Everywhere** — Give a snippet an abbreviation like `sig`, type it in any app and press `Ctrl + Alt + E` to expand it. `date`, `time` and `clipboard` work out of the box.
+- **Notes You Can Take Anywhere** — Export a note as Markdown or print it to PDF, add any clip to the open note, and read code with syntax highlighting in notes and clips.
+- **Built-In Image Tools & Offline OCR** — Crop and annotate screenshots, pin reference images above other windows, and extract searchable text locally with the bundled [Tesseract OCR](https://github.com/tesseract-ocr/tesseract) engine in English, Urdu, Arabic, Hindi, French, German, Spanish, Portuguese and Chinese.
+- **Optional AES-256 Vault & Encrypted Backups** — Lock the local workspace at rest with AES-256-GCM + PBKDF2-SHA256, lock automatically when idle or with Windows, auto-delete old clips, and export or merge-import plain or password-encrypted JSON backups anytime.
+- **Encrypted Sync Without a Cloud** — Optionally sync clips and notes between your own PCs on the same local network, end-to-end encrypted with a passphrase only you know.
 
 ## Download for Windows
 
@@ -69,7 +73,7 @@ Prebuilt, self-contained **Windows 10 & 11 (x64)** installers are compiled and v
 | [`SnapNote_1.8.0_x64-setup.exe`](https://github.com/Waqar-743/SnapNote/releases/latest) | NSIS executable | Standalone setup wizard |
 | [`SnapNote_1.8.0_SHA256SUMS.txt`](https://github.com/Waqar-743/SnapNote/releases/latest) | SHA-256 checksums | Verify downloads via PowerShell `Get-FileHash` |
 
-> **Zero extra runtimes:** The C runtime is statically linked, so SnapNote runs on a fresh Windows 10/11 machine without installing Visual C++ Redistributable. Because indie builds are unsigned, Windows SmartScreen may ask for confirmation on first install — see the [v1.7.0 release notes](docs/releases/v1.7.0.md) and check the [latest release](https://github.com/Waqar-743/SnapNote/releases/latest) checksums anytime.
+> **Zero extra runtimes:** The C runtime is statically linked, so SnapNote runs on a fresh Windows 10/11 machine without installing Visual C++ Redistributable. Because indie builds are unsigned, Windows SmartScreen may ask for confirmation on first install — see the [v1.8.0 release notes](docs/releases/v1.8.0.md) and check the [latest release](https://github.com/Waqar-743/SnapNote/releases/latest) checksums anytime.
 
 ## Keyboard Shortcuts
 
@@ -78,6 +82,10 @@ Prebuilt, self-contained **Windows 10 & 11 (x64)** installers are compiled and v
 | `Alt + X` | Show / hide floating Quick Access window |
 | `Ctrl + Alt + C` | Capture current clipboard into the active rich note |
 | `Ctrl + Alt + O` | Bring SnapNote to the foreground |
+| `Ctrl + Alt + V` | Paste the clipboard as plain text into the current app |
+| `Ctrl + Alt + E` | Expand the snippet abbreviation before the cursor in any app |
+| `↑ ↓` · `Enter` · `Shift + Enter` | In Quick Access: move, paste into your app, copy |
+| `Ctrl + 1` … `9` | In Quick Access: paste clip by number |
 | `Ctrl + K` | Focus instant clip search |
 | `Ctrl + B` / `I` / `U` | Bold / italic / underline in notes |
 | `Ctrl + Shift + X` / `H` | Strikethrough / highlight in notes |
@@ -90,16 +98,16 @@ Prebuilt, self-contained **Windows 10 & 11 (x64)** installers are compiled and v
 
 SnapNote is **local-first by design** — see the full pledge on the [SnapNote Privacy page](https://waqar-743.github.io/SnapNote/#privacy):
 
-- **Zero accounts, zero servers, zero telemetry.** SnapNote works completely offline and never uploads clips, notes, or screenshots.
+- **Zero accounts, zero servers, zero telemetry.** SnapNote works completely offline and never uploads clips, notes, or screenshots. Optional device-to-device sync stays on your local network and is encrypted with your own passphrase.
 - **Transactional local storage.** Workspace data lives inside IndexedDB within the app's device profile (`come.codespace.snapnote`), preserving legacy note migration and recovery safety.
 - **Optional AES-256-GCM encryption.** Enabling vault encryption rewrites stored data with AES-256-GCM and PBKDF2-SHA256, then removes legacy plaintext copies after confirmation. Locking immediately pauses capture and closes pinned image windows.
-- **Local-only OCR.** Optional screenshot text extraction runs entirely on your PC via a local Tesseract installation.
+- **Local-only OCR.** Screenshot text extraction runs entirely on your PC with the Tesseract engine bundled in the installer.
 
 ## Build From Source
 
 Built with [Tauri v2](https://v2.tauri.app/), Rust, React 19, TypeScript, and Vite.
 
-Prerequisites: Node 20.19+ (or Node 22/24), stable Rust, and the [Tauri v2 prerequisites](https://v2.tauri.app/start/prerequisites/). On Windows, installer builds require Visual Studio C++ Build Tools and WebView2; optional OCR requires Tesseract on your `PATH`.
+Prerequisites: Node 20.19+ (or Node 22/24), stable Rust, and the [Tauri v2 prerequisites](https://v2.tauri.app/start/prerequisites/). On Windows, installer builds require Visual Studio C++ Build Tools and WebView2; development OCR uses Tesseract on your `PATH` (release installers bundle it via `scripts/bundle-tesseract.ps1`).
 
 Run commands inside `snapnote/`:
 
