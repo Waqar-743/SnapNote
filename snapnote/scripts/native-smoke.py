@@ -115,6 +115,16 @@ def hotkey(linux, windows):
     else:
         subprocess.run(['xdotool', 'key', '--clearmodifiers', linux], check=True)
 
+def hold_chord(linux, vks):
+    """Press a shortcut and hold it briefly, as a person does."""
+    if not WINDOWS:
+        return hotkey(linux, None)
+    press = lambda vk, flags: f'[W.K]::keybd_event({vk}, 0, {flags}, [UIntPtr]::Zero); '
+    powershell('Add-Type -Name K -Namespace W -MemberDefinition \'[DllImport("user32.dll")] '
+               'public static extern void keybd_event(byte k, byte s, uint f, UIntPtr e);\'; '
+               + ''.join(press(vk, 0) for vk in vks) + 'Start-Sleep -Milliseconds 120; '
+               + ''.join(press(vk, 2) for vk in reversed(vks)))
+
 def fill(selector, text):
     key = reveal(selector)
     if not WINDOWS:
@@ -753,7 +763,7 @@ try:
 
         clipboard('plain text pasted with Ctrl+Alt+V')
         focus_target()
-        hotkey('ctrl+alt+v', '^%v')
+        hold_chord('ctrl+alt+v', [0x11, 0x12, 0x56])
         wait_target('plain text pasted with Ctrl+Alt+V')
         record('Ctrl+Alt+V pastes the clipboard as plain text into the current app')
 
@@ -775,7 +785,7 @@ try:
         focus_target()
         type_text(' sig')
         wait_target(' sig')
-        hotkey('ctrl+alt+e', '^%e')
+        hold_chord('ctrl+alt+e', [0x11, 0x12, 0x45])
         wait_target(' Kind regards, the SnapNote tester')
         wait_clipboard('kept on the clipboard')
         record('Ctrl+Alt+E expands a snippet abbreviation in another app and restores the clipboard')
