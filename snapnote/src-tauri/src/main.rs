@@ -40,6 +40,8 @@ struct WorkspaceState {
     sequence: Mutex<Option<u32>>,
     warnings: Mutex<Vec<String>>,
     pinned: Mutex<HashMap<String, String>>,
+    /// The app that had focus before SnapNote was summoned.
+    previous: Mutex<Option<isize>>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -80,6 +82,12 @@ fn warn(app: &tauri::AppHandle, message: String) {
 /// Surface the main window on demand, even if it was hidden from the tray or never shown.
 fn show_main_window(app: &tauri::AppHandle, open_quick_access: bool) {
     if let Some(window) = app.get_webview_window("main") {
+        if !window.is_focused().unwrap_or(false) || !window.is_visible().unwrap_or(false) {
+            *app.state::<WorkspaceState>()
+                .previous
+                .lock()
+                .unwrap_or_else(|e| e.into_inner()) = native::foreground();
+        }
         let _ = window.unminimize();
         let _ = window.show();
         let _ = window.set_focus();
@@ -222,7 +230,14 @@ async fn read_clipboard(app: tauri::AppHandle) -> Result<ClipboardCaptured, Stri
 
 #[tauri::command]
 async fn write_clipboard(app: tauri::AppHandle, payload: ClipboardCaptured) -> Result<(), String> {
-    tauri::async_runtime::spawn_blocking(move || {
+    tauri::async_runtime::spawn_blocking(move || write_payload(&app, payload))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+/// Put a payload on the system clipboard without recapturing it as history.
+fn write_payload(app: &tauri::AppHandle, payload: ClipboardCaptured) -> Result<(), String> {
+    {
         let state = app.state::<WorkspaceState>();
         let _guard = state
             .clipboard_lock
@@ -262,9 +277,53 @@ async fn write_clipboard(app: tauri::AppHandle, payload: ClipboardCaptured) -> R
             .lock()
             .map_err(|_| "Clipboard state is unavailable")? = clipboard_sequence();
         Ok(())
+    }
+}
+
+/// Copy a clip, hand focus back to the app used before SnapNote, and paste.
+#[tauri::command]
+async fn paste_to_app(
+    app: tauri::AppHandle,
+    payload: ClipboardCaptured,
+    hide: bool,
+) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        write_payload(&app, payload)?;
+        let previous = *app
+            .state::<WorkspaceState>()
+            .previous
+            .lock()
+            .map_err(|_| "Window state unavailable")?;
+        if let Some(window) = previous {
+            native::activate(window);
+        }
+        if let Some(main) = app.get_webview_window("main") {
+            if hide { main.hide() } else { main.minimize() }.map_err(|e| e.to_string())?;
+        }
+        std::thread::sleep(Duration::from_millis(180));
+        native::send(native::Keys::Paste)
     })
     .await
     .map_err(|e| e.to_string())?
+}
+
+/// Ctrl+Alt+V: strip formatting from the clipboard and paste it.
+fn paste_plain_text(app: &tauri::AppHandle) -> Result<(), String> {
+    let text = app
+        .clipboard()
+        .read_text()
+        .ok()
+        .filter(|t| !t.is_empty())
+        .ok_or("The clipboard has no text to paste as plain text.")?;
+    write_payload(
+        app,
+        ClipboardCaptured {
+            payload_type: "text".into(),
+            data: text,
+        },
+    )?;
+    native::wait_for_modifiers();
+    native::send(native::Keys::Paste)
 }
 
 fn decode_image(data: &str) -> Result<DynamicImage, String> {
@@ -478,6 +537,8 @@ fn main() {
     let capture_shortcut = Shortcut::new(Some(PRIMARY | Modifiers::ALT), Code::KeyC);
     let show_app_shortcut = Shortcut::new(Some(PRIMARY | Modifiers::ALT), Code::KeyO);
     let quick_access_shortcut = Shortcut::new(Some(Modifiers::ALT), Code::KeyX);
+    let plain_paste_shortcut = Shortcut::new(Some(PRIMARY | Modifiers::ALT), Code::KeyV);
+    let plain_handler_shortcut = plain_paste_shortcut.clone();
     let capture_handler_shortcut = capture_shortcut.clone();
     let show_handler_shortcut = show_app_shortcut.clone();
     let quick_handler_shortcut = quick_access_shortcut.clone();
@@ -519,6 +580,16 @@ fn main() {
                         return;
                     }
 
+                    if *triggered_shortcut == plain_handler_shortcut {
+                        let handle = app.clone();
+                        std::thread::spawn(move || {
+                            if let Err(error) = paste_plain_text(&handle) {
+                                let _ = handle.emit("clipboard-warning", error);
+                            }
+                        });
+                        return;
+                    }
+
                     if *triggered_shortcut == show_handler_shortcut {
                         show_main_window(app, false);
                     }
@@ -532,6 +603,7 @@ fn main() {
                 ("Capture", capture_shortcut),
                 ("Show app", show_app_shortcut),
                 ("Quick access", quick_access_shortcut),
+                ("Paste as plain text", plain_paste_shortcut),
             ] {
                 if let Err(error) = app.global_shortcut().register(shortcut) {
                     warn(app.handle(), format!("{name} shortcut unavailable: {error}"));
@@ -629,6 +701,7 @@ fn main() {
             native_status,
             read_clipboard,
             write_clipboard,
+            paste_to_app,
             set_floating,
             set_quick_access,
             pin_image,

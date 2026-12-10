@@ -521,29 +521,41 @@ function DesktopWorkspace() {
 
   lockRef.current = () => void lockNow();
 
+  /** A clip's data with any snippet {{variables}} filled in, or null if cancelled. */
+  const fillClip = async (clip: Clip) => {
+    const values: Record<string, string> = {};
+    if (clip.snippet && clip.type === "text")
+      for (const variable of templateVariables(clip.data)) {
+        const value = await dialog.prompt({
+          title: "Fill template variable",
+          description: `Enter a value for {{${variable}}} before copying.`,
+          label: variable,
+          placeholder: `Value for ${variable}`,
+          confirmLabel: "Continue",
+          maxLength: 5000,
+          icon: "edit",
+        });
+        if (value === null) return null;
+        values[variable] = value;
+      }
+    return fillTemplate(clip.data, values);
+  };
+
   const actions: LibraryActions = {
     copyText: (data) => void run(() => copyPayload({ type: "text", data })),
     copyClip: (clip) =>
       void run(async () => {
-        const values: Record<string, string> = {};
-        if (clip.snippet && clip.type === "text")
-          for (const variable of templateVariables(clip.data)) {
-            const value = await dialog.prompt({
-              title: "Fill template variable",
-              description: `Enter a value for {{${variable}}} before copying.`,
-              label: variable,
-              placeholder: `Value for ${variable}`,
-              confirmLabel: "Continue",
-              maxLength: 5000,
-              icon: "edit",
-            });
-            if (value === null) return;
-            values[variable] = value;
-          }
-        await copyPayload({
-          type: clip.type,
-          data: fillTemplate(clip.data, values),
-        });
+        const data = await fillClip(clip);
+        if (data === null) return;
+        await copyPayload({ type: clip.type, data });
+        setCopiedId(clip.id);
+      }),
+    pasteClip: (clip) =>
+      void run(async () => {
+        if (!native) throw new Error("Pasting into other apps requires the desktop app.");
+        const data = await fillClip(clip);
+        if (data === null) return;
+        await invoke("paste_to_app", { payload: { type: clip.type, data }, hide: quick });
         setCopiedId(clip.id);
       }),
     patchClip: (clipId, patch) =>

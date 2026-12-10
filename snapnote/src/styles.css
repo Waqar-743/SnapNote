@@ -1007,6 +1007,11 @@ h1 {
 .detail-text {
   min-height: 180px;
 }
+.copy-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 6px;
+}
 .image-action-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);

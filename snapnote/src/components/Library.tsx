@@ -3,6 +3,7 @@ import {
   Braces,
   Check,
   ClipboardList,
+  ClipboardPaste,
   Copy,
   FileText,
   Image as ImageIcon,
@@ -35,6 +36,7 @@ const dateFormat = new Intl.DateTimeFormat(undefined, {
 
 export type LibraryActions = {
   copyClip: (clip: Clip) => void;
+  pasteClip: (clip: Clip) => void;
   copyText: (text: string) => void;
   patchClip: (clipId: string, patch: Partial<Clip>) => void;
   removeClips: (ids: string[]) => void;
@@ -311,12 +313,22 @@ function DetailPane({
           onChange={(e) => patch({ data: e.target.value })}
         />
       )}
-      <button type="button" className="button primary full" onClick={() => actions.copyClip(clip)}>
-        {copiedId === clip.id ? <Check size={15} /> : <Copy size={15} />}
-        {copiedId === clip.id
-          ? "Copied to clipboard"
-          : `Copy ${clip.snippet ? "template" : "clip"}`}
-      </button>
+      <div className="copy-row">
+        <button type="button" className="button primary" onClick={() => actions.copyClip(clip)}>
+          {copiedId === clip.id ? <Check size={15} /> : <Copy size={15} />}
+          {copiedId === clip.id
+            ? "Copied to clipboard"
+            : `Copy ${clip.snippet ? "template" : "clip"}`}
+        </button>
+        <button
+          type="button"
+          className="button"
+          title="Paste into the app you were using (Enter in quick access)"
+          onClick={() => actions.pasteClip(clip)}
+        >
+          <ClipboardPaste size={15} /> Paste into app
+        </button>
+      </div>
       {clip.type === "image" && (
         <div className="image-action-grid">
           <button

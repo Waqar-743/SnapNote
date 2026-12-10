@@ -12,8 +12,42 @@ pub fn screen_locked() -> bool {
     imp::screen_locked()
 }
 
+/// Key chords SnapNote sends to other apps.
+#[derive(Clone, Copy)]
+pub enum Keys {
+    Paste,
+}
+
+/// The window that has keyboard focus, to return to after SnapNote hides.
+pub fn foreground() -> Option<isize> {
+    imp::foreground()
+}
+
+/// Give keyboard focus back to a window captured with [`foreground`].
+pub fn activate(window: isize) {
+    imp::activate(window)
+}
+
+/// Wait (briefly) until the user lets go of the shortcut's modifier keys,
+/// so synthetic keys are not combined with them.
+pub fn wait_for_modifiers() {
+    imp::wait_for_modifiers()
+}
+
+/// Type a key chord into the focused app.
+pub fn send(keys: Keys) -> Result<(), String> {
+    imp::send(keys)
+}
+
 #[cfg(windows)]
 mod imp {
+    use super::Keys;
+    use std::{thread, time::Duration};
+    use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
+        GetAsyncKeyState, SendInput, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT, KEYEVENTF_KEYUP,
+        VK_CONTROL, VK_LWIN, VK_MENU, VK_RWIN, VK_SHIFT,
+    };
+    use windows_sys::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, SetForegroundWindow};
     use windows_sys::Win32::System::StationsAndDesktops::{
         CloseDesktop, OpenDesktopW, SwitchDesktop, DESKTOP_SWITCHDESKTOP,
     };
@@ -47,11 +81,118 @@ mod imp {
             locked
         }
     }
+
+    pub fn foreground() -> Option<isize> {
+        // SAFETY: plain query without arguments.
+        let window = unsafe { GetForegroundWindow() };
+        (!window.is_null()).then_some(window as isize)
+    }
+
+    pub fn activate(window: isize) {
+        // SAFETY: a stale handle only makes the call fail.
+        unsafe { SetForegroundWindow(window as _) };
+    }
+
+    pub fn wait_for_modifiers() {
+        for _ in 0..100 {
+            let held = [VK_CONTROL, VK_MENU, VK_SHIFT, VK_LWIN, VK_RWIN]
+                .iter()
+                // SAFETY: plain key-state query.
+                .any(|key| unsafe { GetAsyncKeyState(i32::from(*key)) } as u16 & 0x8000 != 0);
+            if !held {
+                return;
+            }
+            thread::sleep(Duration::from_millis(20));
+        }
+    }
+
+    fn key(vk: u16, up: bool) -> INPUT {
+        INPUT {
+            r#type: INPUT_KEYBOARD,
+            Anonymous: INPUT_0 {
+                ki: KEYBDINPUT {
+                    wVk: vk,
+                    wScan: 0,
+                    dwFlags: if up { KEYEVENTF_KEYUP } else { 0 },
+                    time: 0,
+                    dwExtraInfo: 0,
+                },
+            },
+        }
+    }
+
+    pub fn send(keys: Keys) -> Result<(), String> {
+        let (modifiers, main): (&[u16], u16) = match keys {
+            Keys::Paste => (&[VK_CONTROL], b'V'.into()),
+        };
+        let mut inputs: Vec<INPUT> = modifiers.iter().map(|m| key(*m, false)).collect();
+        inputs.push(key(main, false));
+        inputs.push(key(main, true));
+        inputs.extend(modifiers.iter().rev().map(|m| key(*m, true)));
+        // SAFETY: `inputs` is a valid slice of keyboard INPUT records.
+        let sent = unsafe {
+            SendInput(
+                inputs.len() as u32,
+                inputs.as_ptr(),
+                std::mem::size_of::<INPUT>() as i32,
+            )
+        };
+        if sent as usize == inputs.len() {
+            Ok(())
+        } else {
+            Err("Windows blocked the simulated keystroke.".into())
+        }
+    }
 }
 
 #[cfg(not(windows))]
 mod imp {
+    use super::Keys;
+    use std::process::Command;
+
     pub fn idle_seconds() -> Option<u64> {
         None
+    }
+
+    /// X11 via xdotool on Linux; System Events on macOS.
+    fn run(program: &str, args: &[&str]) -> Result<String, String> {
+        let output = Command::new(program)
+            .args(args)
+            .output()
+            .map_err(|_| format!("Pasting into other apps needs `{program}` installed."))?;
+        if !output.status.success() {
+            return Err(String::from_utf8_lossy(&output.stderr).trim().to_string());
+        }
+        Ok(String::from_utf8_lossy(&output.stdout).trim().to_string())
+    }
+
+    pub fn foreground() -> Option<isize> {
+        if cfg!(target_os = "macos") {
+            return None;
+        }
+        run("xdotool", &["getwindowfocus"]).ok()?.parse().ok()
+    }
+
+    pub fn activate(window: isize) {
+        let id = window.to_string();
+        if run("xdotool", &["windowactivate", "--sync", &id]).is_err() {
+            let _ = run("xdotool", &["windowfocus", "--sync", &id]);
+        }
+    }
+
+    pub fn wait_for_modifiers() {}
+
+    pub fn send(keys: Keys) -> Result<(), String> {
+        if cfg!(target_os = "macos") {
+            let script = match keys {
+                Keys::Paste => "keystroke \"v\" using command down",
+            };
+            let script = format!("tell application \"System Events\" to {script}");
+            return run("osascript", &["-e", &script]).map(|_| ());
+        }
+        let chord = match keys {
+            Keys::Paste => "ctrl+v",
+        };
+        run("xdotool", &["key", "--clearmodifiers", chord]).map(|_| ())
     }
 }
