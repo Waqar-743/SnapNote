@@ -7,6 +7,14 @@ export const recognizeText = (base64Data: string) =>
   invoke<string>("extract_text_from_image", { base64Data, languages });
 
 const NAMES: Record<string, string> = {
+  eng: "English",
+  urd: "Urdu",
+  ara: "Arabic",
+  hin: "Hindi",
+  fra: "French",
+  deu: "German",
+  spa: "Spanish",
+  por: "Portuguese",
   chi_sim: "Chinese (Simplified)",
   chi_tra: "Chinese (Traditional)",
 };
