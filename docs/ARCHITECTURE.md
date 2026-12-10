@@ -61,4 +61,4 @@ A background thread polls the clipboard (text and images, size-capped) and emits
 ## Testing
 
 - `npm test` — data-layer unit tests; `cargo test` — Rust helpers.
-- `scripts/native-smoke.py` drives the real desktop app through tauri-driver (36 end-to-end checks on Linux/WebKitGTK and Windows/WebView2): clipboard round-trips, OCR, image tools, pinning, shortcuts, notes, encryption, relaunch, backups, keyboard quick access, paste into the previous app, snippet expansion, Markdown export, OCR languages and LAN sync. Set `SNAPNOTE_PRODUCT_SHOTS=1` to also capture the website screenshots.
+- `scripts/native-smoke.py` drives the real desktop app through tauri-driver (37 end-to-end checks on Linux/WebKitGTK and Windows/WebView2): clipboard round-trips, OCR, image tools, pinning, shortcuts, notes, encryption, relaunch, backups, keyboard quick access, paste into the previous app, snippet expansion, Markdown export, OCR languages and LAN sync. Set `SNAPNOTE_PRODUCT_SHOTS=1` to also capture the website screenshots.
