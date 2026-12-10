@@ -83,8 +83,12 @@ jobs:
           path: ${{ runner.temp }}/snapnote-windows-validation/
           if-no-files-found: warn
 
+      - name: Bundle Tesseract OCR engine and languages
+        shell: pwsh
+        run: ./scripts/bundle-tesseract.ps1
+
       - name: Build Tauri app (Windows bundles)
-        run: npm run tauri build
+        run: npm run tauri build -- --config scripts/tauri.ocr.conf.json
 
       - name: Verify snapnote.exe needs no Visual C++ runtime
         shell: pwsh
