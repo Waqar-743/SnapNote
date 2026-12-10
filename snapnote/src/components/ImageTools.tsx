@@ -1,5 +1,10 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { Crop, Pencil, RotateCcw, Save, X } from "lucide-react";
+import { IconButton } from "./ui";
+
+type Point = { x: number; y: number };
+type Rect = Point & { width: number; height: number };
+const MAX_DATA = 12_000_000;
 
 export default function ImageTools({
   src,
@@ -11,32 +16,37 @@ export default function ImageTools({
   onClose: () => void;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
-  const base = useRef<ImageData | null>(null);
-  const start = useRef<{ x: number; y: number } | null>(null);
-  const last = useRef<{ x: number; y: number } | null>(null);
+  const original = useRef<ImageData | null>(null);
+  const start = useRef<Point | null>(null);
+  const last = useRef<Point | null>(null);
   const [mode, setMode] = useState<"draw" | "crop">("draw");
-  const [color, setColor] = useState("#a44426");
+  const [color, setColor] = useState("#c2410c");
   const [error, setError] = useState("");
   const [ready, setReady] = useState(false);
-  const [cropRect, setCropRect] = useState<{
-    x: number;
-    y: number;
-    width: number;
-    height: number;
-  } | null>(null);
+  const [cropRect, setCropRect] = useState<Rect | null>(null);
+  const ctx = () => canvas.current?.getContext("2d") ?? null;
+  const paint = (image: ImageData) => {
+    const c = canvas.current;
+    if (!c) return;
+    c.width = image.width;
+    c.height = image.height;
+    ctx()?.putImageData(image, 0, 0);
+    setCropRect(null);
+  };
+
   useEffect(() => {
     const img = new Image();
     let cancelled = false;
     img.onload = () => {
-      if (cancelled || !canvas.current) return;
-      const scale = Math.min(1, 4096 / Math.max(img.width, img.height));
       const c = canvas.current;
+      const context = ctx();
+      if (cancelled || !c || !context) return;
+      // Very large images are scaled for responsive editing.
+      const scale = Math.min(1, 4096 / Math.max(img.width, img.height));
       c.width = Math.round(img.width * scale);
       c.height = Math.round(img.height * scale);
-      const ctx = c.getContext("2d");
-      if (!ctx) return;
-      ctx.drawImage(img, 0, 0, c.width, c.height);
-      base.current = ctx.getImageData(0, 0, c.width, c.height);
+      context.drawImage(img, 0, 0, c.width, c.height);
+      original.current = context.getImageData(0, 0, c.width, c.height);
       setReady(true);
     };
     img.onerror = () => setError("This image could not be opened.");
@@ -45,42 +55,64 @@ export default function ImageTools({
       cancelled = true;
     };
   }, [src]);
-  const point = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    const rect = e.currentTarget.getBoundingClientRect();
+
+  const point = (e: PointerEvent<HTMLCanvasElement>): Point => {
+    const c = e.currentTarget;
+    const r = c.getBoundingClientRect();
+    const clamp = (v: number, max: number) => Math.max(0, Math.min(max, v));
     return {
-      x: Math.max(
-        0,
-        Math.min(
-          e.currentTarget.width,
-          ((e.clientX - rect.left) * e.currentTarget.width) / rect.width,
-        ),
-      ),
-      y: Math.max(
-        0,
-        Math.min(
-          e.currentTarget.height,
-          ((e.clientY - rect.top) * e.currentTarget.height) / rect.height,
-        ),
-      ),
+      x: clamp(((e.clientX - r.left) * c.width) / r.width, c.width),
+      y: clamp(((e.clientY - r.top) * c.height) / r.height, c.height),
     };
   };
-  const crop = () => {
-    const c = canvas.current,
-      rect = cropRect;
-    if (!c || !rect || rect.width < 2 || rect.height < 2) return;
-    const ctx = c.getContext("2d");
-    if (!ctx) return;
-    const image = ctx.getImageData(
-      Math.floor(rect.x),
-      Math.floor(rect.y),
-      Math.floor(rect.width),
-      Math.floor(rect.height),
-    );
-    c.width = image.width;
-    c.height = image.height;
-    ctx.putImageData(image, 0, 0);
-    setCropRect(null);
+  const move = (e: PointerEvent<HTMLCanvasElement>) => {
+    const from = start.current;
+    if (!from) return;
+    const p = point(e);
+    const context = ctx();
+    if (mode === "crop")
+      return setCropRect({
+        x: Math.min(from.x, p.x),
+        y: Math.min(from.y, p.y),
+        width: Math.abs(p.x - from.x),
+        height: Math.abs(p.y - from.y),
+      });
+    if (!context || !last.current) return;
+    context.beginPath();
+    context.strokeStyle = color;
+    context.lineWidth = Math.max(3, e.currentTarget.width / 200);
+    context.lineCap = "round";
+    context.moveTo(last.current.x, last.current.y);
+    context.lineTo(p.x, p.y);
+    context.stroke();
+    last.current = p;
   };
+  const end = () => {
+    start.current = null;
+    last.current = null;
+  };
+  const applyCrop = () => {
+    const r = cropRect;
+    const context = ctx();
+    if (!context || !r || r.width < 2 || r.height < 2) return;
+    paint(
+      context.getImageData(
+        Math.floor(r.x),
+        Math.floor(r.y),
+        Math.floor(r.width),
+        Math.floor(r.height),
+      ),
+    );
+  };
+  const save = () => {
+    const data = canvas.current?.toDataURL("image/png");
+    if (data && data.length > MAX_DATA)
+      setError("The edited image exceeds the 8 MB limit. Crop it to a smaller size.");
+    else if (data) onSave(data);
+  };
+  const c = canvas.current;
+  const pct = (v: number, of = 1) => `${(v / of) * 100}%`;
+
   return (
     <div className="modal-backdrop">
       <section
@@ -89,36 +121,33 @@ export default function ImageTools({
         aria-modal="true"
         aria-label="Edit image"
       >
-        <div className="modal-heading">
+        <header className="modal-heading">
           <div>
             <h2>Edit image</h2>
-            <p>Save creates a new clip and keeps the original.</p>
+            <p>Saving creates a new clip and keeps the original.</p>
           </div>
-          <button
-            autoFocus
-            className="icon-button"
-            aria-label="Close image editor"
-            onClick={onClose}
-          >
-            <X size={20} />
-          </button>
-        </div>
+          <IconButton autoFocus label="Close image editor" icon={X} size={18} onClick={onClose} />
+        </header>
         <div className="image-tools-bar">
-          <button
-            className={mode === "draw" ? "button primary" : "button"}
-            onClick={() => {
-              setMode("draw");
-              setCropRect(null);
-            }}
-          >
-            <Pencil size={15} /> Draw
-          </button>
-          <button
-            className={mode === "crop" ? "button primary" : "button"}
-            onClick={() => setMode("crop")}
-          >
-            <Crop size={15} /> Crop
-          </button>
+          <div className="segmented">
+            <button
+              type="button"
+              className={mode === "draw" ? "on" : ""}
+              onClick={() => {
+                setMode("draw");
+                setCropRect(null);
+              }}
+            >
+              <Pencil size={14} /> Draw
+            </button>
+            <button
+              type="button"
+              className={mode === "crop" ? "on" : ""}
+              onClick={() => setMode("crop")}
+            >
+              <Crop size={14} /> Crop
+            </button>
+          </div>
           <input
             type="color"
             aria-label="Annotation color"
@@ -126,98 +155,58 @@ export default function ImageTools({
             onChange={(e) => setColor(e.target.value)}
           />
           {cropRect && (
-            <button className="button" onClick={crop}>
+            <button type="button" className="button" onClick={applyCrop}>
               Apply crop
             </button>
           )}
           <button
-            className="button"
-            onClick={() => {
-              const c = canvas.current;
-              if (c && base.current) {
-                c.width = base.current.width;
-                c.height = base.current.height;
-                c.getContext("2d")?.putImageData(base.current, 0, 0);
-                setCropRect(null);
-              }
-            }}
+            type="button"
+            className="button ghost"
+            onClick={() => original.current && paint(original.current)}
           >
-            <RotateCcw size={15} /> Reset
+            <RotateCcw size={14} /> Reset
           </button>
         </div>
         <div className="canvas-wrap">
           <div className="canvas-stage">
             <canvas
               ref={canvas}
+              className={mode}
               aria-label="Image canvas: drag to draw or select a crop"
               onPointerDown={(e) => {
                 if (!ready) return;
                 e.currentTarget.setPointerCapture(e.pointerId);
-                start.current = point(e);
-                last.current = start.current;
+                start.current = last.current = point(e);
                 if (mode === "crop") setCropRect(null);
               }}
-              onPointerMove={(e) => {
-                if (!start.current) return;
-                const p = point(e),
-                  ctx = e.currentTarget.getContext("2d");
-                if (mode === "draw" && ctx && last.current) {
-                  ctx.beginPath();
-                  ctx.strokeStyle = color;
-                  ctx.lineWidth = Math.max(3, e.currentTarget.width / 200);
-                  ctx.lineCap = "round";
-                  ctx.moveTo(last.current.x, last.current.y);
-                  ctx.lineTo(p.x, p.y);
-                  ctx.stroke();
-                  last.current = p;
-                } else
-                  setCropRect({
-                    x: Math.min(start.current.x, p.x),
-                    y: Math.min(start.current.y, p.y),
-                    width: Math.abs(p.x - start.current.x),
-                    height: Math.abs(p.y - start.current.y),
-                  });
-              }}
-              onPointerUp={() => {
-                start.current = null;
-                last.current = null;
-              }}
-              onPointerCancel={() => {
-                start.current = null;
-                last.current = null;
-              }}
+              onPointerMove={move}
+              onPointerUp={end}
+              onPointerCancel={end}
             />
-            {cropRect && canvas.current && (
+            {cropRect && c && (
               <div
                 className="crop-selection"
                 style={{
-                  left: `${(cropRect.x / canvas.current.width) * 100}%`,
-                  top: `${(cropRect.y / canvas.current.height) * 100}%`,
-                  width: `${(cropRect.width / canvas.current.width) * 100}%`,
-                  height: `${(cropRect.height / canvas.current.height) * 100}%`,
+                  left: pct(cropRect.x, c.width),
+                  top: pct(cropRect.y, c.height),
+                  width: pct(cropRect.width, c.width),
+                  height: pct(cropRect.height, c.height),
                 }}
               />
             )}
           </div>
         </div>
-        {error && <p role="alert">{error}</p>}
+        {error && (
+          <p className="inline-error" role="alert">
+            {error}
+          </p>
+        )}
         <p className="muted">
-          Images larger than 4096 pixels are resized for editing. Drag on the
-          image to {mode === "draw" ? "annotate" : "select a crop"}.
+          Drag on the image to {mode === "draw" ? "annotate" : "select a crop"}. Images larger than
+          4096 pixels are resized for editing.
         </p>
-        <button
-          disabled={!ready}
-          className="button primary"
-          onClick={() => {
-            const data = canvas.current?.toDataURL("image/png");
-            if (data && data.length > 12_000_000)
-              setError(
-                "The edited image exceeds the 8 MB limit. Crop it to a smaller size.",
-              );
-            else if (data) onSave(data);
-          }}
-        >
-          <Save size={16} /> Save as new clip
+        <button type="button" disabled={!ready} className="button primary" onClick={save}>
+          <Save size={15} /> Save as new clip
         </button>
       </section>
     </div>

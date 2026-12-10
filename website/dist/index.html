@@ -6,280 +6,63 @@
     <title>SnapNote — Free Private Clipboard Manager &amp; Notes App for Windows</title>
     <meta
       name="description"
-      content="SnapNote is a free, local-first clipboard manager and notes workspace for Windows 10 &amp; 11. Search clipboard history with Alt+X, reuse snippet templates, extract image text with offline OCR, and lock with AES-256 — no account, no cloud, no telemetry."
-    />
-    <meta
-      name="keywords"
-      content="Windows clipboard manager, clipboard history Windows 11, private clipboard manager, offline notes app Windows, Alt+X quick access, snippet manager, local OCR clipboard, AES-256 encrypted notes, Tauri desktop app, free clipboard manager"
+      content="SnapNote is a free, local-first clipboard manager and notes workspace for Windows 10 &amp; 11. Search clipboard history with Alt+X, reuse snippet templates, extract image text with offline OCR, and lock it with AES-256 — no account, no cloud, no telemetry."
     />
     <meta name="author" content="Waqar Ahmed" />
-    <meta
-      name="robots"
-      content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1"
-    />
-    <meta name="theme-color" content="#f7f3ec" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#14110d" media="(prefers-color-scheme: dark)" />
+    <meta name="robots" content="index, follow, max-image-preview:large" />
+    <meta name="theme-color" content="#f4f0e6" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#12140e" media="(prefers-color-scheme: dark)" />
     <link rel="canonical" href="https://waqar-743.github.io/SnapNote/" />
-    <link rel="alternate" hreflang="en" href="https://waqar-743.github.io/SnapNote/" />
-    <link rel="alternate" hreflang="x-default" href="https://waqar-743.github.io/SnapNote/" />
-
-    <!-- Open Graph -->
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="SnapNote" />
     <meta property="og:url" content="https://waqar-743.github.io/SnapNote/" />
-    <meta
-      property="og:title"
-      content="SnapNote — Free Private Clipboard Manager &amp; Notes App for Windows"
-    />
+    <meta property="og:title" content="SnapNote — Private Clipboard Manager &amp; Notes for Windows" />
     <meta
       property="og:description"
-      content="Clipboard history, Alt+X floating quick access, rich notes, snippet templates, offline OCR, and optional AES-256 encryption — kept strictly on your Windows PC."
+      content="Clipboard history, Alt+X quick access, rich notes, snippet templates, offline OCR, and an optional AES-256 vault — kept strictly on your Windows PC."
     />
-    <meta
-      property="og:image"
-      content="https://waqar-743.github.io/SnapNote/assets/og-banner.png"
-    />
+    <meta property="og:image" content="https://waqar-743.github.io/SnapNote/assets/og-banner.png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta
-      property="og:image:alt"
-      content="SnapNote — private clipboard history, notes, snippets, and image tools for Windows"
-    />
-    <meta property="og:locale" content="en_US" />
-
-    <!-- Twitter / X -->
     <meta name="twitter:card" content="summary_large_image" />
-    <meta
-      name="twitter:title"
-      content="SnapNote — Free Private Clipboard Manager &amp; Notes App for Windows"
-    />
-    <meta
-      name="twitter:description"
-      content="Search everything you copy in a second with Alt+X. Notes, snippets, image OCR, and AES-256 vault — 100% local on Windows 10 &amp; 11."
-    />
-    <meta
-      name="twitter:image"
-      content="https://waqar-743.github.io/SnapNote/assets/og-banner.png"
-    />
-    <meta
-      name="twitter:image:alt"
-      content="SnapNote Windows desktop workspace in light and dark themes"
-    />
-
-    <!-- Icons -->
-    <link
-      rel="icon"
-      type="image/png"
-      sizes="32x32"
-      media="(prefers-color-scheme: light)"
-      href="assets/favicon-light.png"
-    />
-    <link
-      rel="icon"
-      type="image/png"
-      sizes="32x32"
-      media="(prefers-color-scheme: dark)"
-      href="assets/favicon-dark.png"
-    />
-    <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-dark.png" />
-    <link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png" />
-
-    <!-- Typography: Plus Jakarta Sans + Inter + JetBrains Mono -->
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap"
-      rel="stylesheet"
-    />
-    <link rel="preload" as="image" href="assets/workspace-light.png" />
+    <link rel="icon" type="image/png" href="assets/favicon-light.png" media="(prefers-color-scheme: light)" />
+    <link rel="icon" type="image/png" href="assets/favicon-dark.png" media="(prefers-color-scheme: dark)" />
+    <link rel="apple-touch-icon" href="assets/apple-touch-icon.png" />
     <link rel="stylesheet" href="styles.css" />
-
-    <!-- Apply saved theme before paint to prevent flash -->
     <script>
-      (() => {
-        try {
-          const saved = localStorage.getItem("snapnote-site-theme");
-          const dark =
-            saved === "dark" ||
-            (!saved &&
-              window.matchMedia &&
-              window.matchMedia("(prefers-color-scheme: dark)").matches);
-          if (dark) document.documentElement.classList.add("dark");
-        } catch {}
-      })();
+      // Apply the saved or system theme before first paint.
+      try {
+        const saved = localStorage.getItem("snapnote-site-theme");
+        if (saved ? saved === "dark" : matchMedia("(prefers-color-scheme: dark)").matches)
+          document.documentElement.classList.add("dark");
+      } catch {}
     </script>
-
-    <!-- Structured Data (SEO) -->
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
         "@graph": [
           {
-            "@type": "WebSite",
-            "@id": "https://waqar-743.github.io/SnapNote/#website",
-            "url": "https://waqar-743.github.io/SnapNote/",
-            "name": "SnapNote",
-            "alternateName": "SnapNote for Windows",
-            "description": "Free, local-first clipboard manager, snippet library, and rich notes workspace for Windows 10 and 11.",
-            "inLanguage": "en-US",
-            "publisher": {
-              "@id": "https://waqar-743.github.io/SnapNote/#author"
-            }
-          },
-          {
-            "@type": "Person",
-            "@id": "https://waqar-743.github.io/SnapNote/#author",
-            "name": "Waqar Ahmed",
-            "url": "https://github.com/Waqar-743",
-            "sameAs": [
-              "https://github.com/Waqar-743",
-              "https://github.com/Waqar-743/SnapNote"
-            ]
-          },
-          {
-            "@type": "BreadcrumbList",
-            "@id": "https://waqar-743.github.io/SnapNote/#breadcrumb",
-            "itemListElement": [
-              {
-                "@type": "ListItem",
-                "position": 1,
-                "name": "SnapNote Home",
-                "item": "https://waqar-743.github.io/SnapNote/"
-              }
-            ]
-          },
-          {
             "@type": "SoftwareApplication",
-            "@id": "https://waqar-743.github.io/SnapNote/#app",
             "name": "SnapNote",
             "url": "https://waqar-743.github.io/SnapNote/",
-            "description": "A private, local-first clipboard manager and notes workspace for Windows 10 and 11. Features searchable clipboard history, Alt+X floating quick access, unified custom title bar, rich-text notes, reusable snippet templates, screenshot annotation and local OCR, and optional AES-256-GCM encryption.",
+            "description": "A private, local-first clipboard manager and notes workspace for Windows 10 and 11.",
             "applicationCategory": "UtilitiesApplication",
-            "applicationSubCategory": "Clipboard Manager & Note Taking",
-            "operatingSystem": ["Windows 10", "Windows 11"],
+            "operatingSystem": "Windows 10, Windows 11",
             "softwareVersion": "1.7.0",
             "downloadUrl": "https://github.com/Waqar-743/SnapNote/releases/latest",
-            "installUrl": "https://github.com/Waqar-743/SnapNote/releases/latest",
-            "releaseNotes": "https://github.com/Waqar-743/SnapNote/releases",
-            "softwareHelp": "https://github.com/Waqar-743/SnapNote/blob/main/docs/DESKTOP-GUIDE.md",
-            "codeRepository": "https://github.com/Waqar-743/SnapNote",
-            "screenshot": [
-              "https://waqar-743.github.io/SnapNote/assets/workspace-light.png",
-              "https://waqar-743.github.io/SnapNote/assets/workspace-dark.png",
-              "https://waqar-743.github.io/SnapNote/assets/quick-access.png"
-            ],
-            "featureList": [
-              "Automatic local clipboard history for text, links, and images",
-              "Global Alt+X floating quick access window from the system tray",
-              "Unified custom frameless title bar with keep-on-top pin control",
-              "Rich-text notes with headings, task lists, code blocks, and image paste",
-              "Reusable snippet templates with fill-in {{variables}}",
-              "Built-in screenshot crop, annotate, pin-to-screen, and offline Tesseract OCR",
-              "Folders, sessions, favorites, multi-select copy, and 1-click clip delete",
-              "Optional AES-256-GCM workspace encryption and password-protected backups"
-            ],
-            "author": { "@id": "https://waqar-743.github.io/SnapNote/#author" },
-            "offers": {
-              "@type": "Offer",
-              "price": "0",
-              "priceCurrency": "USD"
-            },
-            "isAccessibleForFree": true
-          },
-          {
-            "@type": "HowTo",
-            "@id": "https://waqar-743.github.io/SnapNote/#howto",
-            "name": "How to start using SnapNote clipboard history on Windows",
-            "description": "Install SnapNote and start searching your clipboard history with Alt+X in under a minute.",
-            "step": [
-              {
-                "@type": "HowToStep",
-                "position": 1,
-                "name": "Download and install",
-                "text": "Run the self-contained Windows MSI installer or setup.exe. No Visual C++ Redistributable or account signup is required."
-              },
-              {
-                "@type": "HowToStep",
-                "position": 2,
-                "name": "Press Alt+X anywhere",
-                "text": "Summon the floating Quick Access window over any app. Press Alt+X again to tuck it back into the system tray."
-              },
-              {
-                "@type": "HowToStep",
-                "position": 3,
-                "name": "Copy, search, and reuse",
-                "text": "Enable automatic capture to index text, links, and images locally. Organize with folders, sessions, snippets, and rich notes."
-              }
-            ]
+            "screenshot": "https://waqar-743.github.io/SnapNote/assets/workspace-light.png",
+            "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+            "author": { "@type": "Person", "name": "Waqar Ahmed", "url": "https://github.com/Waqar-743" }
           },
           {
             "@type": "FAQPage",
-            "@id": "https://waqar-743.github.io/SnapNote/#faq",
             "mainEntity": [
-              {
-                "@type": "Question",
-                "name": "Does SnapNote need the Visual C++ Redistributable or anything else installed?",
-                "acceptedAnswer": {
-                  "@type": "Answer",
-                  "text": "No. SnapNote statically links the C runtime in its Windows builds, so the MSI and setup.exe installers run on a clean Windows 10 or 11 machine out of the box. The only optional extra is Tesseract if you want offline OCR text extraction inside images."
-                }
-              },
-              {
-                "@type": "Question",
-                "name": "Where is my clipboard and notes data stored?",
-                "acceptedAnswer": {
-                  "@type": "Answer",
-                  "text": "Everything lives inside local transactional storage in the app's device profile on your PC. There is no cloud sync, no account, and zero telemetry. Backups are created only when you explicitly export them."
-                }
-              },
-              {
-                "@type": "Question",
-                "name": "Does Alt+X still work after I close the SnapNote window?",
-                "acceptedAnswer": {
-                  "@type": "Answer",
-                  "text": "Yes. Closing the window minimizes SnapNote to the Windows system tray so Alt+X remains ready globally. Choosing Quit SnapNote from the tray menu exits the app completely."
-                }
-              },
-              {
-                "@type": "Question",
-                "name": "Can SnapNote extract text from screenshots offline?",
-                "acceptedAnswer": {
-                  "@type": "Answer",
-                  "text": "Yes. Install Tesseract OCR once and add it to your Windows PATH. SnapNote runs recognition locally on your machine and stores extracted text as searchable metadata without uploading images anywhere."
-                }
-              },
-              {
-                "@type": "Question",
-                "name": "How does SnapNote workspace encryption work?",
-                "acceptedAnswer": {
-                  "@type": "Answer",
-                  "text": "You can enable optional live vault encryption in Settings. SnapNote encrypts stored clips, notes, and images using AES-256-GCM with PBKDF2-SHA256 key derivation. Your password is never stored or transmitted, so keep a secure copy and an encrypted backup."
-                }
-              },
-              {
-                "@type": "Question",
-                "name": "Why does Windows SmartScreen show a prompt on first install?",
-                "acceptedAnswer": {
-                  "@type": "Answer",
-                  "text": "SnapNote is an independent, free open-source project and its Windows installers are currently unsigned. Every release is built in a public GitHub Actions pipeline and ships with SHA-256 checksums so you can verify the exact file before installing."
-                }
-              },
-              {
-                "@type": "Question",
-                "name": "Is my data from an older version of SnapNote compatible?",
-                "acceptedAnswer": {
-                  "@type": "Answer",
-                  "text": "Yes. On first launch, existing rich-text notes migrate cleanly into the workspace store while retaining a recovery copy of legacy records."
-                }
-              },
-              {
-                "@type": "Question",
-                "name": "Is SnapNote available for macOS or Linux?",
-                "acceptedAnswer": {
-                  "@type": "Answer",
-                  "text": "SnapNote is built with Tauri v2 and Rust, and prebuilt installers are currently tested and released for Windows 10 and Windows 11 (x64). Developers can inspect or build from source in the public GitHub repository."
-                }
-              }
+              { "@type": "Question", "name": "Does SnapNote need the Visual C++ Redistributable?", "acceptedAnswer": { "@type": "Answer", "text": "No. The C runtime is statically linked, so the installers run on a clean Windows 10 or 11 PC. Tesseract is only needed for optional offline OCR." } },
+              { "@type": "Question", "name": "Where is my clipboard and notes data stored?", "acceptedAnswer": { "@type": "Answer", "text": "In local transactional storage inside the app's profile on your PC. There is no cloud sync, no account, and no telemetry." } },
+              { "@type": "Question", "name": "Does Alt+X still work after I close the window?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. Closing the window keeps SnapNote in the system tray, so Alt+X stays ready. Choose Quit SnapNote in the tray menu to exit." } },
+              { "@type": "Question", "name": "Can SnapNote read text in screenshots offline?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. With Tesseract OCR installed, recognition runs on your PC and the text becomes searchable. Images are never uploaded." } },
+              { "@type": "Question", "name": "How does workspace encryption work?", "acceptedAnswer": { "@type": "Answer", "text": "Optional AES-256-GCM encryption with PBKDF2-SHA256 key derivation. The password is never stored or sent anywhere, so keep it and an encrypted backup safe." } },
+              { "@type": "Question", "name": "Why does Windows SmartScreen warn on first install?", "acceptedAnswer": { "@type": "Answer", "text": "The indie installers are unsigned. Every release is built in public GitHub Actions and ships SHA-256 checksums you can verify." } }
             ]
           }
         ]
@@ -287,987 +70,271 @@
     </script>
   </head>
   <body>
-    <!-- Inline SVG Sprite -->
-    <svg class="svg-sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-      <defs>
-        <symbol id="i-download" viewBox="0 0 24 24">
-          <path d="M12 3v12m-5-5 5 5 5-5M4 17v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3" />
-        </symbol>
-        <symbol id="i-github" viewBox="0 0 24 24">
-          <path
-            d="M12 2a10 10 0 0 0-3.16 19.49c.5.09.68-.22.68-.48v-1.7c-2.78.6-3.37-1.34-3.37-1.34-.45-1.16-1.11-1.47-1.11-1.47-.9-.62.07-.6.07-.6 1 .07 1.53 1.03 1.53 1.03.87 1.52 2.34 1.08 2.91.83.09-.65.35-1.09.63-1.34-2.22-.25-4.56-1.11-4.56-4.94 0-1.1.39-1.99 1.03-2.69-.1-.25-.45-1.27.1-2.65 0 0 .84-.27 2.75 1.02a9.58 9.58 0 0 1 5 0c1.91-1.3 2.75-1.02 2.75-1.02.55 1.38.2 2.4.1 2.65.64.7 1.03 1.6 1.03 2.69 0 3.84-2.34 4.68-4.57 4.93.36.31.68.92.68 1.85v2.74c0 .27.18.58.69.48A10 10 0 0 0 12 2z"
-          />
-        </symbol>
-        <symbol id="i-clipboard" viewBox="0 0 24 24">
-          <rect x="5" y="5" width="14" height="17" rx="2" />
-          <rect x="9" y="2" width="6" height="5" rx="1" />
-          <path d="M9 12h6m-6 4h4" />
-        </symbol>
-        <symbol id="i-bolt" viewBox="0 0 24 24">
-          <path d="M13 2 4 14h7l-1 8 9-12h-7l1-8z" />
-        </symbol>
-        <symbol id="i-note" viewBox="0 0 24 24">
-          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
-          <path d="M14 2v6h6M8 13h8M8 17h5" />
-        </symbol>
-        <symbol id="i-braces" viewBox="0 0 24 24">
-          <path d="M8 3H7a2 2 0 0 0-2 2v4a2 2 0 0 1-2 2 2 2 0 0 1 2 2v4a2 2 0 0 0 2 2h1M16 3h1a2 2 0 0 1 2 2v4a2 2 0 0 0 2 2 2 2 0 0 0-2 2v4a2 2 0 0 1-2 2h-1" />
-        </symbol>
-        <symbol id="i-image" viewBox="0 0 24 24">
-          <rect x="3" y="3" width="18" height="18" rx="3" />
-          <circle cx="8.5" cy="8.5" r="1.5" />
-          <path d="m21 15-5-5L5 21" />
-        </symbol>
-        <symbol id="i-folder" viewBox="0 0 24 24">
-          <path d="M3 7V5a2 2 0 0 1 2-2h5l3 3h6a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
-        </symbol>
-        <symbol id="i-lock" viewBox="0 0 24 24">
-          <rect x="4" y="10" width="16" height="12" rx="3" />
-          <path d="M8 10V6a4 4 0 0 1 8 0v4m-4 4v3" />
-        </symbol>
-        <symbol id="i-archive" viewBox="0 0 24 24">
-          <rect x="3" y="4" width="18" height="5" rx="1.5" />
-          <path d="M5 9v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9M10 14h4" />
-        </symbol>
-        <symbol id="i-shield" viewBox="0 0 24 24">
-          <path d="M12 2 4 5.5v6c0 5 3.4 9.3 8 10.5 4.6-1.2 8-5.5 8-10.5v-6z" />
-          <path d="m9 12 2 2 4-4" />
-        </symbol>
-        <symbol id="i-sun" viewBox="0 0 24 24">
-          <circle cx="12" cy="12" r="4" />
-          <path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32 1.41-1.41" />
-        </symbol>
-        <symbol id="i-moon" viewBox="0 0 24 24">
-          <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
-        </symbol>
-        <symbol id="i-check" viewBox="0 0 24 24">
-          <path d="M20 6 9 17l-5-5" />
-        </symbol>
-        <symbol id="i-x" viewBox="0 0 24 24">
-          <path d="M18 6 6 18M6 6l12 12" />
-        </symbol>
-        <symbol id="i-copy" viewBox="0 0 24 24">
-          <rect x="9" y="9" width="12" height="12" rx="2" />
-          <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
-        </symbol>
-        <symbol id="i-arrow" viewBox="0 0 24 24">
-          <path d="M5 12h14m-6-6 6 6-6 6" />
-        </symbol>
-      </defs>
-    </svg>
-
-    <a class="skip-link" href="#main">Skip to main content</a>
-
-    <!-- Sticky Glass Navigation -->
-    <header class="site-header" id="top">
-      <div class="container header-row">
+    <a class="skip" href="#main">Skip to content</a>
+    <header class="site-header">
+      <div class="wrap header-row">
         <a class="brand" href="#top" aria-label="SnapNote home">
-          <img
-            class="brand-icon icon-light"
-            src="assets/icon-light.png"
-            alt=""
-            width="36"
-            height="36"
-          />
-          <img
-            class="brand-icon icon-dark"
-            src="assets/icon-dark.png"
-            alt=""
-            width="36"
-            height="36"
-          />
-          <span class="brand-word"
-            ><span class="brand-snap">Snap</span
-            ><span class="brand-note">Note</span></span
-          >
+          <img class="only-light" src="assets/icon-light.png" alt="" width="34" height="34" />
+          <img class="only-dark" src="assets/icon-dark.png" alt="" width="34" height="34" />
+          <span>Snap<b>Note</b></span>
         </a>
-
         <nav class="site-nav" id="site-nav" aria-label="Primary">
           <a href="#features">Features</a>
           <a href="#quick-access">Quick access</a>
           <a href="#privacy">Privacy</a>
-          <a href="#compare">Compare</a>
-          <a href="#download">Download</a>
           <a href="#faq">FAQ</a>
         </nav>
-
-        <div class="header-cta">
-          <button
-            type="button"
-            class="icon-btn"
-            id="theme-toggle"
-            aria-label="Toggle color theme"
-            title="Switch light / dark theme"
-          >
-            <svg class="icon icon-sun" viewBox="0 0 24 24" aria-hidden="true">
-              <use href="#i-sun" />
-            </svg>
-            <svg class="icon icon-moon" viewBox="0 0 24 24" aria-hidden="true">
-              <use href="#i-moon" />
-            </svg>
-          </button>
-          <a
-            class="btn btn-sm btn-primary"
-            href="https://github.com/Waqar-743/SnapNote/releases/latest"
-            target="_blank"
-            rel="noopener"
-          >
-            Download
-          </a>
-          <button
-            type="button"
-            class="nav-toggle"
-            aria-expanded="false"
-            aria-controls="site-nav"
-            aria-label="Open navigation menu"
-          >
-            <span></span><span></span><span></span>
-          </button>
-        </div>
+        <button class="icon-btn" id="theme-toggle" type="button" aria-label="Toggle dark mode">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z" /></svg>
+        </button>
+        <a class="btn primary small" href="https://github.com/Waqar-743/SnapNote/releases/latest" rel="noopener">Download</a>
+        <button class="icon-btn nav-toggle" type="button" aria-expanded="false" aria-controls="site-nav" aria-label="Menu">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
+        </button>
       </div>
     </header>
 
     <main id="main">
-      <!-- Hero -->
-      <section class="hero" aria-labelledby="hero-title">
-        <div class="hero-glow" aria-hidden="true"></div>
-        <div class="container">
-          <div class="hero-center">
-            <a
-              class="release-pill"
-              href="https://github.com/Waqar-743/SnapNote/releases/latest"
-              target="_blank"
-              rel="noopener"
-            >
-              <span class="pill-dot" aria-hidden="true"></span>
-              <span data-release-pill>Windows 10 &amp; 11 · Free &amp; Local-First</span>
-              <svg class="icon-xs" viewBox="0 0 24 24" aria-hidden="true">
-                <use href="#i-arrow" />
-              </svg>
+      <section class="hero" id="top">
+        <div class="wrap hero-grid">
+          <div class="hero-copy">
+            <a class="pill" href="https://github.com/Waqar-743/SnapNote/releases/latest" data-release-pill>
+              Windows 10 &amp; 11 · Free · Local-first
             </a>
-
-            <h1 id="hero-title" class="hero-title">
-              Everything you copy, <span class="text-gradient">kept and searchable.</span><br />
-              Strictly on your PC.
-            </h1>
-
-            <p class="hero-lede">
-              SnapNote turns your Windows clipboard into a fast, private workspace for
-              <strong>clips, notes, snippets, and screenshots</strong>. Press
-              <kbd>Alt</kbd> + <kbd>X</kbd> from any app to find what you copied in a second —
-              with zero accounts, zero cloud uploads, and zero telemetry.
+            <h1>Everything you copy, <em>kept on your own desk.</em></h1>
+            <p class="lede">
+              SnapNote turns the Windows clipboard into a quiet, private workspace for clips, notes,
+              snippets, and screenshots. Press <kbd>Alt</kbd> + <kbd>X</kbd> from any app to find what
+              you copied in a second — with no account, no cloud, and no telemetry.
             </p>
-
-            <div class="hero-actions">
-              <a
-                class="btn btn-lg btn-primary"
-                href="https://github.com/Waqar-743/SnapNote/releases/latest"
-                target="_blank"
-                rel="noopener"
-              >
-                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
-                  <use href="#i-download" />
-                </svg>
-                <span>Download for Windows</span>
+            <div class="actions">
+              <a class="btn primary" href="https://github.com/Waqar-743/SnapNote/releases/latest" rel="noopener">
+                Download for Windows
               </a>
-              <a
-                class="btn btn-lg btn-outline"
-                href="https://github.com/Waqar-743/SnapNote"
-                target="_blank"
-                rel="noopener"
-              >
-                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
-                  <use href="#i-github" />
-                </svg>
-                <span>Star on GitHub</span>
-              </a>
+              <a class="btn" href="https://github.com/Waqar-743/SnapNote" rel="noopener">Source on GitHub</a>
             </div>
-
-            <ul class="trust-row" aria-label="Core guarantees">
-              <li>
-                <svg class="icon-xs" viewBox="0 0 24 24" aria-hidden="true">
-                  <use href="#i-check" />
-                </svg>
-                Free &amp; open source
-              </li>
-              <li>
-                <svg class="icon-xs" viewBox="0 0 24 24" aria-hidden="true">
-                  <use href="#i-check" />
-                </svg>
-                100% offline &amp; local-first
-              </li>
-              <li>
-                <svg class="icon-xs" viewBox="0 0 24 24" aria-hidden="true">
-                  <use href="#i-check" />
-                </svg>
-                Optional AES-256 vault
-              </li>
-              <li>
-                <svg class="icon-xs" viewBox="0 0 24 24" aria-hidden="true">
-                  <use href="#i-check" />
-                </svg>
-                Zero extra runtimes
-              </li>
+            <ul class="ticks">
+              <li>Free</li>
+              <li>Works fully offline</li>
+              <li>Optional AES-256 vault</li>
+              <li>No extra runtimes</li>
             </ul>
           </div>
-
-          <!-- Interactive Real App Showcase -->
-          <div class="hero-showcase">
-            <div class="showcase-controls" role="tablist" aria-label="Workspace theme preview">
-              <button
-                type="button"
-                class="seg-btn active"
-                role="tab"
-                aria-selected="true"
-                data-preview="light"
-              >
-                Light workspace
-              </button>
-              <button
-                type="button"
-                class="seg-btn"
-                role="tab"
-                aria-selected="false"
-                data-preview="dark"
-              >
-                Dark workspace
-              </button>
-              <button
-                type="button"
-                class="seg-btn"
-                role="tab"
-                aria-selected="false"
-                data-preview="quick"
-              >
-                Alt+X Quick Access
-              </button>
-            </div>
-
-            <figure class="app-window" id="hero-preview-frame">
-              <div class="app-window-bar" aria-hidden="true">
-                <span class="app-window-title">
-                  <span class="bar-dot"></span>
-                  SnapNote · Actual Windows App
-                </span>
-                <span class="app-window-controls">
-                  <span>&#8211;</span>
-                  <span>&#9633;</span>
-                  <span>&#215;</span>
-                </span>
-              </div>
-              <div class="app-window-stage">
-                <img
-                  id="hero-preview-img"
-                  src="assets/workspace-light.png"
-                  width="1180"
-                  height="800"
-                  alt="SnapNote clipboard manager and notes workspace on Windows in light theme"
-                  fetchpriority="high"
-                />
-              </div>
-              <figcaption id="hero-preview-caption">
-                Real desktop screenshot — searchable clipboard cards, folders, snippets, and rich notes in one unified window.
-              </figcaption>
-            </figure>
+          <img
+            class="hero-art"
+            src="assets/art/desk.webp"
+            width="1200"
+            height="800"
+            alt="Illustration of a lamplit desk with a laptop showing note cards, a journal, and a key"
+          />
+        </div>
+        <div class="wrap showcase">
+          <div class="tabs" role="group" aria-label="Screenshot">
+            <button type="button" class="on" data-shot="light">Light</button>
+            <button type="button" data-shot="dark">Dark</button>
+            <button type="button" data-shot="quick">Alt + X quick access</button>
           </div>
+          <figure class="window">
+            <div class="window-bar" aria-hidden="true"><i></i><i></i><i></i></div>
+            <img
+              id="shot"
+              src="assets/workspace-light.png"
+              width="1180"
+              height="800"
+              alt="SnapNote workspace with clipboard cards, folders, and sessions in the light theme"
+            />
+          </figure>
         </div>
       </section>
 
-      <!-- Metrics Strip -->
-      <section class="metrics" aria-label="SnapNote at a glance">
-        <div class="container metrics-grid">
-          <div class="metric-item">
-            <strong>0</strong>
-            <span>Accounts or cloud servers</span>
-          </div>
-          <div class="metric-item">
-            <strong>Alt + X</strong>
-            <span>Global tray quick-access shortcut</span>
-          </div>
-          <div class="metric-item">
-            <strong>AES-256</strong>
-            <span>Optional local GCM vault encryption</span>
-          </div>
-          <div class="metric-item">
-            <strong>Self-contained</strong>
-            <span>Statically linked Windows installer</span>
-          </div>
+      <section class="facts" aria-label="At a glance">
+        <div class="wrap facts-row">
+          <p><strong>0</strong> accounts or servers</p>
+          <p><strong>Alt + X</strong> from any app</p>
+          <p><strong>AES-256</strong> optional local vault</p>
+          <p><strong>1 installer</strong> no runtimes needed</p>
         </div>
       </section>
 
-      <!-- Bento Features -->
-      <section class="section" id="features" aria-labelledby="features-title">
-        <div class="container">
-          <div class="section-head">
+      <section class="section" id="features">
+        <div class="wrap">
+          <header class="section-head">
             <p class="eyebrow">Built for daily speed</p>
-            <h2 id="features-title">One quiet workspace for everything you copy and write.</h2>
-            <p class="section-sub">
-              Stop digging through old tabs, lost chat messages, and overwritten clipboards.
-              SnapNote keeps text, links, images, and notes organized right on your machine.
-            </p>
-          </div>
-
-          <div class="bento-grid">
-            <article class="bento-card bento-wide">
-              <div class="card-icon">
-                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
-                  <use href="#i-clipboard" />
-                </svg>
-              </div>
-              <h3>Smart Clipboard History</h3>
-              <p>
-                Every text snippet, URL, code block, and screenshot you copy is automatically
-                captured, deduplicated, and indexed locally. Search across titles, body text,
-                tags, and extracted image OCR text instantly with <kbd>Ctrl</kbd>+<kbd>K</kbd>.
-              </p>
-              <div class="card-tags">
-                <span>Text &amp; Links</span>
-                <span>Images</span>
-                <span>1-Click Copy &amp; Delete</span>
-                <span>Bulk Selection</span>
-              </div>
+            <h2>One calm workspace for everything you copy and write.</h2>
+          </header>
+          <div class="features">
+            <article>
+              <img src="assets/art/history.webp" alt="" width="440" height="440" loading="lazy" />
+              <h3>Clipboard history that remembers</h3>
+              <p>Text, links, and images are captured, de-duplicated, and kept locally — with one-click copy, delete, and bulk actions.</p>
             </article>
-
-            <article class="bento-card bento-wide">
-              <div class="card-icon accent-gold">
-                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
-                  <use href="#i-bolt" />
-                </svg>
-              </div>
-              <h3>Alt+X Floating Quick Access &amp; Stay-on-Top</h3>
-              <p>
-                Tap <kbd>Alt</kbd>+<kbd>X</kbd> from any Windows app to pop up a compact,
-                floating search palette. Copy what you need, tap again to hide — or pin the full
-                frameless workspace above other windows whenever you're researching.
-              </p>
-              <div class="card-tags">
-                <span>System Tray Ready</span>
-                <span>Unified Title Bar</span>
-                <span>Keep on Top Pin</span>
-              </div>
+            <article>
+              <img src="assets/art/quick.webp" alt="" width="440" height="440" loading="lazy" />
+              <h3>Alt + X, from anywhere</h3>
+              <p>A compact quick-access window floats above your work. Press it again and it tucks back into the tray.</p>
             </article>
-
-            <article class="bento-card">
-              <div class="card-icon">
-                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
-                  <use href="#i-note" />
-                </svg>
-              </div>
-              <h3>Rich-Text Notes</h3>
-              <p>
-                Write full notes with headings, bullet and numbered lists, interactive task
-                checklists, blockquotes, syntax-friendly code blocks, undo/redo, and direct
-                image paste.
-              </p>
+            <article>
+              <img src="assets/art/search.webp" alt="" width="440" height="440" loading="lazy" />
+              <h3>Find anything in a second</h3>
+              <p>Search titles, text, tags, and words found inside images. <kbd>Ctrl</kbd> + <kbd>K</kbd> jumps straight to search.</p>
             </article>
-
-            <article class="bento-card">
-              <div class="card-icon">
-                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
-                  <use href="#i-braces" />
-                </svg>
-              </div>
-              <h3>Snippet Templates</h3>
-              <p>
-                Turn recurring emails, commands, or replies into reusable snippets using
-                <code>{{variables}}</code>. Copying prompts for each blank while keeping your
-                template intact.
-              </p>
+            <article>
+              <img src="assets/art/notes.webp" alt="" width="440" height="440" loading="lazy" />
+              <h3>Notes with a real editor</h3>
+              <p>Headings, task lists, quotes, code blocks, and pasted images — with undo, highlights, and inline OCR.</p>
             </article>
-
-            <article class="bento-card">
-              <div class="card-icon">
-                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
-                  <use href="#i-image" />
-                </svg>
-              </div>
-              <h3>Image Tools &amp; Local OCR</h3>
-              <p>
-                Crop and annotate screenshots, pin reference images above other apps, and
-                extract searchable text directly on your PC with optional
-                <a
-                  href="https://github.com/tesseract-ocr/tesseract"
-                  target="_blank"
-                  rel="noopener"
-                  >Tesseract OCR</a
-                >.
-              </p>
+            <article>
+              <img src="assets/art/snippets.webp" alt="" width="440" height="440" loading="lazy" />
+              <h3>Snippet templates</h3>
+              <p>Save replies and commands with <code>{{variables}}</code>. SnapNote asks for each blank as you copy.</p>
             </article>
-
-            <article class="bento-card">
-              <div class="card-icon">
-                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
-                  <use href="#i-folder" />
-                </svg>
-              </div>
-              <h3>Folders, Sessions &amp; Favorites</h3>
-              <p>
-                Organize long-term projects in folders, group temporary research into sessions,
-                and star favorites so clearing history never wipes out what matters.
-              </p>
+            <article>
+              <img src="assets/art/ocr.webp" alt="" width="440" height="440" loading="lazy" />
+              <h3>Image tools &amp; offline OCR</h3>
+              <p>Crop, annotate, and pin screenshots above other windows. Extract text locally with Tesseract.</p>
             </article>
-
-            <article class="bento-card">
-              <div class="card-icon">
-                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
-                  <use href="#i-lock" />
-                </svg>
-              </div>
-              <h3>Optional AES-256 Vault</h3>
-              <p>
-                Encrypt your entire local workspace at rest using AES-256-GCM and PBKDF2-SHA256.
-                Lock in one click to halt clipboard capture and close pinned images instantly.
-              </p>
+            <article>
+              <img src="assets/art/organize.webp" alt="" width="440" height="440" loading="lazy" />
+              <h3>Folders, sessions &amp; backups</h3>
+              <p>Organize projects, group research, star favorites, and export plain or encrypted backups that merge cleanly.</p>
             </article>
-
-            <article class="bento-card">
-              <div class="card-icon">
-                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
-                  <use href="#i-archive" />
-                </svg>
-              </div>
-              <h3>Encrypted Backups</h3>
-              <p>
-                Export every clip, note, image, folder, and session to a portable JSON or
-                password-encrypted backup file, and merge-import onto any machine cleanly.
-              </p>
+            <article>
+              <img src="assets/art/vault.webp" alt="" width="440" height="440" loading="lazy" />
+              <h3>An optional AES-256 vault</h3>
+              <p>Encrypt the whole workspace at rest. Locking pauses capture and closes pinned images at once.</p>
             </article>
           </div>
         </div>
       </section>
 
-      <!-- Quick Access & Shortcuts Spotlight -->
-      <section class="spotlight" id="quick-access" aria-labelledby="quick-title">
-        <div class="container spotlight-grid">
-          <div class="spotlight-media">
-            <figure class="quick-frame">
-              <img
-                src="assets/quick-access.png"
-                width="560"
-                height="640"
-                alt="SnapNote floating Alt+X Quick Access window in dark theme showing recent clipboard items"
-                loading="lazy"
-              />
-              <figcaption>
-                Quick Access stays tucked in the system tray until you press <kbd>Alt</kbd>+<kbd>X</kbd>.
-              </figcaption>
-            </figure>
-          </div>
-
-          <div class="spotlight-copy">
-            <p class="eyebrow eyebrow-gold">Keyboard-first workflow</p>
-            <h2 id="quick-title">Press Alt+X. Grab what you copied. Stay in flow.</h2>
-            <p class="spotlight-lede">
-              SnapNote launches into compact Quick Access so it never interrupts your screen.
-              Search recent clips in milliseconds, expand into the full workspace when writing
-              notes, and close the window anytime without losing your global hotkey.
-            </p>
-
-            <ol class="step-list" aria-label="Three steps to get started">
-              <li>
-                <span class="step-num">01</span>
-                <div>
-                  <strong>Install cleanly</strong>
-                  <p>Run the self-contained MSI or setup.exe — no Visual C++ runtime or account needed.</p>
-                </div>
-              </li>
-              <li>
-                <span class="step-num">02</span>
-                <div>
-                  <strong>Summon anywhere with Alt+X</strong>
-                  <p>Quick Access floats above your editor, browser, or terminal. Tap Alt+X again to hide.</p>
-                </div>
-              </li>
-              <li>
-                <span class="step-num">03</span>
-                <div>
-                  <strong>Capture, organize, and reuse</strong>
-                  <p>Enable history capture when you want it, pause before copying secrets, and lock anytime.</p>
-                </div>
-              </li>
+      <section class="section spotlight" id="quick-access">
+        <div class="wrap spotlight-grid">
+          <img
+            class="quick-shot"
+            src="assets/quick-access.png"
+            width="560"
+            height="640"
+            loading="lazy"
+            alt="SnapNote Alt+X quick-access window with recent clips"
+          />
+          <div>
+            <p class="eyebrow">Keyboard-first</p>
+            <h2>Press Alt + X. Grab it. Stay in flow.</h2>
+            <ol class="steps">
+              <li><strong>Install once.</strong> A self-contained MSI or setup.exe — no runtime, no account.</li>
+              <li><strong>Summon anywhere.</strong> Quick access floats above your editor, browser, or terminal.</li>
+              <li><strong>Capture on your terms.</strong> Turn history on when you want it and pause before copying secrets.</li>
             </ol>
-
-            <div class="shortcut-grid" aria-label="Key keyboard shortcuts">
-              <div class="shortcut-chip">
-                <kbd>Alt + X</kbd>
-                <span>Toggle Quick Access</span>
-              </div>
-              <div class="shortcut-chip">
-                <kbd>Ctrl + Alt + C</kbd>
-                <span>Capture into active note</span>
-              </div>
-              <div class="shortcut-chip">
-                <kbd>Ctrl + Alt + O</kbd>
-                <span>Focus SnapNote</span>
-              </div>
-              <div class="shortcut-chip">
-                <kbd>Ctrl + K</kbd>
-                <span>Instant clip search</span>
-              </div>
-            </div>
+            <dl class="keys">
+              <div><dt><kbd>Alt + X</kbd></dt><dd>Show or hide quick access</dd></div>
+              <div><dt><kbd>Ctrl + Alt + C</kbd></dt><dd>Capture into the open note</dd></div>
+              <div><dt><kbd>Ctrl + Alt + O</kbd></dt><dd>Bring SnapNote forward</dd></div>
+              <div><dt><kbd>Ctrl + K</kbd></dt><dd>Search clips or notes</dd></div>
+            </dl>
           </div>
         </div>
       </section>
 
-      <!-- Real Interface Gallery -->
-      <section class="section" id="screenshots" aria-labelledby="gallery-title">
-        <div class="container">
-          <div class="section-head">
-            <p class="eyebrow">Real desktop interface</p>
-            <h2 id="gallery-title">Designed for calm focus — day and night.</h2>
-            <p class="section-sub">
-              Real captures from the running Windows app. Built with a warm paper light mode,
-              deep espresso dark mode, and a unified custom title bar.
+      <section class="section" id="privacy">
+        <div class="wrap privacy-grid">
+          <div>
+            <p class="eyebrow">Private by architecture</p>
+            <h2>Your clipboard touches everything. It should never leave your PC.</h2>
+            <p>
+              Passwords, drafts, screenshots, and messages pass through your clipboard every day.
+              SnapNote has no backend, no login, and no telemetry SDK. Data lives in local
+              transactional storage, and the optional vault encrypts it with AES-256-GCM and
+              PBKDF2-SHA256.
             </p>
+            <a class="link" href="https://github.com/Waqar-743/SnapNote/blob/main/docs/DESKTOP-GUIDE.md">
+              Read the user guide →
+            </a>
           </div>
-
-          <div class="gallery-grid">
-            <figure class="gallery-card">
-              <img
-                src="assets/workspace-light.png"
-                width="1180"
-                height="800"
-                alt="SnapNote main clipboard workspace in warm light theme with code, text, links, and image cards"
-                loading="lazy"
-              />
-              <figcaption>
-                <strong>Light theme</strong> — Warm editorial paper tones with crisp contrast for daytime work.
-              </figcaption>
-            </figure>
-
-            <figure class="gallery-card">
-              <img
-                src="assets/workspace-dark.png"
-                width="1180"
-                height="800"
-                alt="SnapNote main clipboard workspace in dark theme with amber accents and image previews"
-                loading="lazy"
-              />
-              <figcaption>
-                <strong>Dark theme</strong> — Soft charcoal surfaces and amber highlights that stay easy on the eyes.
-              </figcaption>
-            </figure>
-          </div>
+          <table class="compare">
+            <caption>SnapNote vs. cloud clipboard apps</caption>
+            <thead><tr><th scope="col"></th><th scope="col">SnapNote</th><th scope="col">Cloud apps</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">Account required</th><td>Never</td><td>Usually</td></tr>
+              <tr><th scope="row">Works offline</th><td>Always</td><td>Limited</td></tr>
+              <tr><th scope="row">Telemetry</th><td>None</td><td>Common</td></tr>
+              <tr><th scope="row">Local encryption</th><td>Built in</td><td>Paid tier</td></tr>
+              <tr><th scope="row">Notes, OCR &amp; snippets</th><td>All in one</td><td>Separate tools</td></tr>
+              <tr><th scope="row">Price</th><td>Free</td><td>Subscription</td></tr>
+            </tbody>
+          </table>
         </div>
       </section>
 
-      <!-- Privacy & Comparison -->
-      <section class="section section-tinted" id="privacy" aria-labelledby="privacy-title">
-        <div class="container">
-          <div class="privacy-layout">
-            <div class="privacy-copy">
-              <p class="eyebrow">Privacy by architecture</p>
-              <h2 id="privacy-title">Your clipboard touches everything you do. It should never leave your PC.</h2>
-              <p>
-                Passwords, API keys, private drafts, screenshots, and personal messages pass
-                through your clipboard every day. SnapNote is built on a simple rule:
-                <strong>there is no backend server, no login, and no telemetry SDK</strong>.
-              </p>
-              <p>
-                Data is stored locally in transactional IndexedDB inside your Windows profile.
-                Turn on live encryption to lock everything with AES-256-GCM and PBKDF2-SHA256,
-                or pause automatic capture in one click before copying sensitive items.
-              </p>
-              <div class="privacy-links">
-                <a
-                  class="inline-link"
-                  href="https://github.com/Waqar-743/SnapNote/blob/main/docs/DESKTOP-GUIDE.md"
-                  target="_blank"
-                  rel="noopener"
-                >
-                  Read the Desktop User Guide
-                  <svg class="icon-xs" viewBox="0 0 24 24" aria-hidden="true">
-                    <use href="#i-arrow" />
-                  </svg>
-                </a>
-                <a
-                  class="inline-link"
-                  href="https://github.com/Waqar-743/SnapNote/blob/main/docs/DESKTOP-STRATEGY.md"
-                  target="_blank"
-                  rel="noopener"
-                >
-                  Inspect Architecture &amp; Security
-                  <svg class="icon-xs" viewBox="0 0 24 24" aria-hidden="true">
-                    <use href="#i-arrow" />
-                  </svg>
-                </a>
-              </div>
-            </div>
-
-            <div class="pledge-card" id="compare">
-              <div class="pledge-head">
-                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
-                  <use href="#i-shield" />
-                </svg>
-                <h3>SnapNote vs. Cloud Clipboard Apps</h3>
-              </div>
-              <table class="compare-table">
-                <thead>
-                  <tr>
-                    <th scope="col">Capability</th>
-                    <th scope="col">SnapNote</th>
-                    <th scope="col">Cloud apps</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr>
-                    <td>Account required</td>
-                    <td class="good">Never</td>
-                    <td>Usually</td>
-                  </tr>
-                  <tr>
-                    <td>Works 100% offline</td>
-                    <td class="good">Always</td>
-                    <td>Limited</td>
-                  </tr>
-                  <tr>
-                    <td>Telemetry &amp; tracking</td>
-                    <td class="good">Zero</td>
-                    <td>Common</td>
-                  </tr>
-                  <tr>
-                    <td>AES-256 local encryption</td>
-                    <td class="good">Built in</td>
-                    <td>Paid tier</td>
-                  </tr>
-                  <tr>
-                    <td>Rich notes + OCR + snippets</td>
-                    <td class="good">All in one</td>
-                    <td>Separate tools</td>
-                  </tr>
-                  <tr>
-                    <td>Price</td>
-                    <td class="good">Free</td>
-                    <td>Subscription</td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- Download Hub -->
-      <section class="download-band" id="download" aria-labelledby="download-title">
-        <div class="container download-card">
-          <p class="eyebrow eyebrow-gold">Free Windows download</p>
-          <h2 id="download-title">
-            <span data-release-version>Download SnapNote</span> for Windows 10 &amp; 11
-          </h2>
-          <p class="download-sub">
-            Self-contained 64-bit Windows installers built and validated automatically on
-            <a
-              href="https://github.com/Waqar-743/SnapNote/actions"
-              target="_blank"
-              rel="noopener"
-              >GitHub Actions</a
-            >. Zero external runtime dependencies.
+      <section class="section" id="download">
+        <div class="wrap download">
+          <img src="assets/art/history.webp" alt="" width="160" height="160" loading="lazy" />
+          <h2 data-release-version>Download SnapNote for Windows</h2>
+          <p>
+            Self-contained 64-bit installers for Windows 10 &amp; 11, built and tested in public on
+            <a href="https://github.com/Waqar-743/SnapNote/actions">GitHub Actions</a>.
           </p>
-
-          <div class="download-actions">
-            <a
-              class="btn btn-lg btn-primary"
-              href="https://github.com/Waqar-743/SnapNote/releases/latest"
-              target="_blank"
-              rel="noopener"
-            >
-              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
-                <use href="#i-download" />
-              </svg>
-              <span>Download Latest Release (MSI)</span>
-              <span class="btn-tag">Recommended</span>
-            </a>
-            <a
-              class="btn btn-lg btn-light"
-              href="https://github.com/Waqar-743/SnapNote/releases/latest"
-              target="_blank"
-              rel="noopener"
-            >
-              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
-                <use href="#i-download" />
-              </svg>
-              <span>View setup.exe on GitHub</span>
-            </a>
+          <div class="actions">
+            <a class="btn primary" href="https://github.com/Waqar-743/SnapNote/releases/latest" rel="noopener">MSI installer · recommended</a>
+            <a class="btn" href="https://github.com/Waqar-743/SnapNote/releases/latest" rel="noopener">setup.exe</a>
           </div>
-
-          <div class="verify-box">
-            <div class="verify-head">
-              <span>Verify SHA-256 checksum in PowerShell</span>
-              <a
-                href="https://github.com/Waqar-743/SnapNote/releases/latest"
-                target="_blank"
-                rel="noopener"
-                >View SHA256SUMS.txt →</a
-              >
-            </div>
-            <div class="verify-code">
-              <code id="verify-cmd">Get-FileHash .\SnapNote_*_x64_en-US.msi -Algorithm SHA256</code>
-              <button
-                type="button"
-                class="copy-cmd-btn"
-                id="copy-verify-btn"
-                aria-label="Copy PowerShell checksum command"
-              >
-                <svg class="icon-xs" viewBox="0 0 24 24" aria-hidden="true">
-                  <use href="#i-copy" />
-                </svg>
-                <span>Copy</span>
-              </button>
-            </div>
+          <div class="verify">
+            <code id="verify-cmd">Get-FileHash .\SnapNote_*_x64_en-US.msi -Algorithm SHA256</code>
+            <button type="button" id="copy-verify">Copy</button>
           </div>
-
-          <p class="download-note">
-            Installers are unsigned indie builds, so Windows SmartScreen may ask for confirmation
-            on first launch. Check the
-            <a
-              href="https://github.com/Waqar-743/SnapNote/releases"
-              target="_blank"
-              rel="noopener"
-              >release notes</a
-            >
-            and
-            <a
-              href="https://github.com/Waqar-743/SnapNote/blob/main/docs/testing/README.md"
-              target="_blank"
-              rel="noopener"
-              >automated validation report</a
-            >
-            anytime.
+          <p class="small">
+            Compare the result with the release's <code>SHA256SUMS.txt</code>. Indie builds are unsigned,
+            so SmartScreen may ask you to confirm on first launch.
           </p>
         </div>
       </section>
 
-      <!-- FAQ -->
-      <section class="section" id="faq" aria-labelledby="faq-title">
-        <div class="container container-narrow">
-          <div class="section-head">
-            <p class="eyebrow">Answers</p>
-            <h2 id="faq-title">Frequently asked questions</h2>
-          </div>
-
-          <div class="faq-list">
-            <details class="faq-item" open>
-              <summary>
-                Does SnapNote need the Visual C++ Redistributable or anything else installed?
-              </summary>
-              <p>
-                No. SnapNote statically links the C runtime in its Windows builds, so the MSI and
-                setup.exe installers run on a clean Windows 10 or 11 machine out of the box. The
-                only optional extra is Tesseract if you want offline OCR text extraction inside
-                images.
-              </p>
-            </details>
-
-            <details class="faq-item">
-              <summary>Where is my clipboard and notes data stored?</summary>
-              <p>
-                Everything lives inside local transactional storage in the app's device profile on
-                your PC. There is no cloud sync, no account, and zero telemetry. Backups are
-                created only when you explicitly export them.
-              </p>
-            </details>
-
-            <details class="faq-item">
-              <summary>Does Alt+X still work after I close the SnapNote window?</summary>
-              <p>
-                Yes. Closing the window minimizes SnapNote to the Windows system tray so
-                <kbd>Alt</kbd>+<kbd>X</kbd> remains ready globally. Choosing Quit SnapNote from
-                the tray menu exits the app completely.
-              </p>
-            </details>
-
-            <details class="faq-item">
-              <summary>Can SnapNote extract text from screenshots offline?</summary>
-              <p>
-                Yes. Install
-                <a
-                  href="https://github.com/tesseract-ocr/tesseract"
-                  target="_blank"
-                  rel="noopener"
-                  >Tesseract OCR</a
-                >
-                once and add it to your Windows PATH. SnapNote runs recognition locally on your
-                machine and stores extracted text as searchable metadata without uploading images
-                anywhere.
-              </p>
-            </details>
-
-            <details class="faq-item">
-              <summary>How does SnapNote workspace encryption work?</summary>
-              <p>
-                You can enable optional live vault encryption in Settings. SnapNote encrypts stored
-                clips, notes, and images using AES-256-GCM with PBKDF2-SHA256 key derivation. Your
-                password is never stored or transmitted, so keep a secure copy and an encrypted
-                backup.
-              </p>
-            </details>
-
-            <details class="faq-item">
-              <summary>Why does Windows SmartScreen show a prompt on first install?</summary>
-              <p>
-                SnapNote is an independent, free open-source project and its Windows installers are
-                currently unsigned. Every release is built in a public
-                <a
-                  href="https://github.com/Waqar-743/SnapNote/actions"
-                  target="_blank"
-                  rel="noopener"
-                  >GitHub Actions pipeline</a
-                >
-                and ships with SHA-256 checksums so you can verify the exact file before
-                installing.
-              </p>
-            </details>
-
-            <details class="faq-item">
-              <summary>Is my data from an older version of SnapNote compatible?</summary>
-              <p>
-                Yes. On first launch, existing rich-text notes migrate cleanly into the workspace
-                store while retaining a recovery copy of legacy records.
-              </p>
-            </details>
-
-            <details class="faq-item">
-              <summary>Is SnapNote available for macOS or Linux?</summary>
-              <p>
-                SnapNote is built with
-                <a href="https://v2.tauri.app/" target="_blank" rel="noopener">Tauri v2</a> and
-                Rust, and prebuilt installers are currently tested and released for Windows 10 and
-                Windows 11 (x64). Developers can inspect or build from source in the
-                <a
-                  href="https://github.com/Waqar-743/SnapNote"
-                  target="_blank"
-                  rel="noopener"
-                  >public GitHub repository</a
-                >.
-              </p>
-            </details>
-          </div>
+      <section class="section" id="faq">
+        <div class="wrap narrow">
+          <header class="section-head"><p class="eyebrow">Answers</p><h2>Frequently asked questions</h2></header>
+          <details open>
+            <summary>Does SnapNote need the Visual C++ Redistributable?</summary>
+            <p>No. The C runtime is statically linked, so the installers run on a clean Windows 10 or 11 PC. Tesseract is only needed for optional offline OCR.</p>
+          </details>
+          <details>
+            <summary>Where is my clipboard and notes data stored?</summary>
+            <p>In local transactional storage inside the app's profile on your PC. There is no cloud sync, no account, and no telemetry.</p>
+          </details>
+          <details>
+            <summary>Does Alt+X still work after I close the window?</summary>
+            <p>Yes. Closing the window keeps SnapNote in the system tray, so Alt+X stays ready. Choose Quit SnapNote in the tray menu to exit.</p>
+          </details>
+          <details>
+            <summary>Can SnapNote read text in screenshots offline?</summary>
+            <p>Yes. With <a href="https://github.com/tesseract-ocr/tesseract">Tesseract OCR</a> installed, recognition runs on your PC and the text becomes searchable. Images are never uploaded.</p>
+          </details>
+          <details>
+            <summary>How does workspace encryption work?</summary>
+            <p>Optional AES-256-GCM encryption with PBKDF2-SHA256 key derivation. The password is never stored or sent anywhere, so keep it and an encrypted backup safe.</p>
+          </details>
+          <details>
+            <summary>Why does Windows SmartScreen warn on first install?</summary>
+            <p>The indie installers are unsigned. Every release is built in public GitHub Actions and ships SHA-256 checksums you can verify.</p>
+          </details>
         </div>
       </section>
     </main>
 
-    <!-- Footer with Structured Links & Backlinks -->
     <footer class="site-footer">
-      <div class="container footer-grid">
-        <div class="footer-brand">
-          <a class="brand" href="#top" aria-label="SnapNote home">
-            <img
-              class="brand-icon icon-light"
-              src="assets/icon-light.png"
-              alt=""
-              width="40"
-              height="40"
-            />
-            <img
-              class="brand-icon icon-dark"
-              src="assets/icon-dark.png"
-              alt=""
-              width="40"
-              height="40"
-            />
-            <span class="brand-word"
-              ><span class="brand-snap">Snap</span
-              ><span class="brand-note">Note</span></span
-            >
-          </a>
-          <p class="footer-desc">
-            A fast, local-first clipboard manager and rich notes workspace for Windows 10 &amp; 11.
-            Crafted by
-            <a
-              href="https://github.com/Waqar-743"
-              target="_blank"
-              rel="me noopener"
-              >Waqar Ahmed</a
-            >.
-          </p>
-        </div>
-
-        <nav class="footer-col" aria-label="Product">
-          <h4>Product</h4>
-          <a href="#features">Features</a>
-          <a href="#quick-access">Alt+X Quick Access</a>
-          <a href="#screenshots">Screenshots</a>
-          <a href="#privacy">Privacy &amp; Vault</a>
-          <a href="#compare">Comparison</a>
-          <a href="#download">Download</a>
-          <a href="#faq">FAQ</a>
+      <div class="wrap footer-row">
+        <p>
+          <strong>SnapNote</strong> — a local-first clipboard and notes workspace for Windows, made by
+          <a href="https://github.com/Waqar-743">Waqar Ahmed</a>. Built with
+          <a href="https://v2.tauri.app/">Tauri</a>, <a href="https://tiptap.dev/">TipTap</a>, and
+          <a href="https://github.com/tesseract-ocr/tesseract">Tesseract</a>.
+        </p>
+        <nav aria-label="Project">
+          <a href="https://github.com/Waqar-743/SnapNote">GitHub</a>
+          <a href="https://github.com/Waqar-743/SnapNote/releases">Releases</a>
+          <a href="https://github.com/Waqar-743/SnapNote/issues">Report an issue</a>
+          <a href="#top">Back to top ↑</a>
         </nav>
-
-        <nav class="footer-col" aria-label="Project & Docs">
-          <h4>Open Source</h4>
-          <a
-            href="https://github.com/Waqar-743/SnapNote"
-            target="_blank"
-            rel="noopener"
-            >GitHub Repository</a
-          >
-          <a
-            href="https://github.com/Waqar-743/SnapNote/releases"
-            target="_blank"
-            rel="noopener"
-            >Releases &amp; Checksums</a
-          >
-          <a
-            href="https://github.com/Waqar-743/SnapNote/issues"
-            target="_blank"
-            rel="noopener"
-            >Report an Issue</a
-          >
-          <a
-            href="https://github.com/Waqar-743/SnapNote/blob/main/docs/DESKTOP-GUIDE.md"
-            target="_blank"
-            rel="noopener"
-            >Desktop User Guide</a
-          >
-          <a
-            href="https://github.com/Waqar-743/SnapNote/blob/main/docs/DESKTOP-STRATEGY.md"
-            target="_blank"
-            rel="noopener"
-            >Architecture Strategy</a
-          >
-          <a
-            href="https://github.com/Waqar-743/SnapNote/blob/main/README.md"
-            target="_blank"
-            rel="noopener"
-            >Project README</a
-          >
-        </nav>
-
-        <nav class="footer-col" aria-label="Built With">
-          <h4>Ecosystem</h4>
-          <a href="https://v2.tauri.app/" target="_blank" rel="noopener"
-            >Tauri v2 Framework</a
-          >
-          <a href="https://tiptap.dev/" target="_blank" rel="noopener"
-            >TipTap Rich Editor</a
-          >
-          <a
-            href="https://github.com/tesseract-ocr/tesseract"
-            target="_blank"
-            rel="noopener"
-            >Tesseract Local OCR</a
-          >
-          <a
-            href="https://developer.mozilla.org/en-US/docs/Web/API/Web_Crypto_API"
-            target="_blank"
-            rel="noopener"
-            >Web Crypto AES-256</a
-          >
-          <a
-            href="https://github.com/Waqar-743"
-            target="_blank"
-            rel="me noopener"
-            >Developer Profile</a
-          >
-        </nav>
-      </div>
-
-      <div class="container footer-bottom">
-        <p>© <span id="year">2026</span> SnapNote · Local-first, on purpose.</p>
-        <a href="#top">Back to top ↑</a>
       </div>
     </footer>
-
     <script src="app.js" defer></script>
   </body>
 </html>

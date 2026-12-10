@@ -21,7 +21,7 @@ WINDOWS = os.name == 'nt'
 if WINDOWS and os.environ.get('SNAPNOTE_WINDOWS_CI') != '1':
     raise SystemExit('Windows native smoke tests require the isolated CI test build.')
 ROOT = Path(__file__).resolve().parents[1]
-ARTIFACTS = Path(os.environ.get('SNAPNOTE_TEST_ARTIFACTS', ROOT.parent / 'docs' / 'testing'))
+ARTIFACTS = Path(os.environ.get('SNAPNOTE_TEST_ARTIFACTS', Path(tempfile.gettempdir()) / 'snapnote-native-artifacts'))
 PROFILE = Path(tempfile.mkdtemp(prefix='snapnote-native-'))
 ENV = dict(os.environ, XDG_DATA_HOME=str(PROFILE / 'data'), XDG_CONFIG_HOME=str(PROFILE / 'config'), WEBKIT_DISABLE_COMPOSITING_MODE='1')
 (PROFILE / 'config').mkdir()
@@ -75,10 +75,15 @@ def wait(script, expected=True, timeout=15):
         time.sleep(.15)
     raise AssertionError(f'Timed out: {script}; page: {js("return document.body.innerText")[:1500]}')
 
-def click(selector):
+def reveal(selector):
+    # WebKitWebDriver does not scroll nested containers (such as a dialog)
+    # before interacting, so bring the target into view explicitly.
+    js('document.querySelector(arguments[0]).scrollIntoView({block: "center"})', selector)
     element = command('element', {'using': 'css selector', 'value': selector})
-    key = element['element-6066-11e4-a52e-4f735466cecf']
-    command(f'element/{key}/click', {})
+    return element['element-6066-11e4-a52e-4f735466cecf']
+
+def click(selector):
+    command(f'element/{reveal(selector)}/click', {})
 
 def accept_dialog():
     wait('return Boolean(document.querySelector(".app-dialog [data-dialog-confirm]"))', timeout=5)
@@ -107,12 +112,16 @@ def hotkey(linux, windows):
         subprocess.run(['xdotool', 'key', '--clearmodifiers', linux], check=True)
 
 def fill(selector, text):
-    element = command('element', {'using': 'css selector', 'value': selector})
-    key = element['element-6066-11e4-a52e-4f735466cecf']
+    key = reveal(selector)
     if not WINDOWS:
         windows = subprocess.check_output(['xdotool', 'search', '--onlyvisible', '--name', '^SnapNote$']).decode().splitlines()
         subprocess.run(['xdotool', 'windowfocus', windows[0]], check=True)
-    command(f'element/{key}/click', {})
+        time.sleep(.15)  # Let the window manager's focus-in settle before clicking.
+    for _ in range(3):
+        command(f'element/{key}/click', {})
+        if js('return document.activeElement === document.querySelector(arguments[0])', selector):
+            break
+        time.sleep(.2)
     if WINDOWS:
         # Native key input fires React's input handler when clearing to empty;
         # EdgeDriver's clear command can change only the DOM value.
@@ -645,11 +654,11 @@ try:
         product_clip('Hi {{name}},\n\nHere are the notes from our {{project}} review.\nLet me know what you think.\n\nThanks!',
                      'A thoughtful follow-up', 'writing, reusable', snippet=True)
         palette = js('''const c=document.createElement("canvas");c.width=960;c.height=520;
-            const x=c.getContext("2d");x.fillStyle="#f2f4fa";x.fillRect(0,0,960,520);
-            x.fillStyle="#26334b";x.font="500 28px sans-serif";x.fillText("A little direction",52,72);
-            const colors=["#4264e7","#99aaf0","#e0e6fa","#26334b","#f9fafc"];
+            const x=c.getContext("2d");x.fillStyle="#f4f0e6";x.fillRect(0,0,960,520);
+            x.fillStyle="#23261c";x.font="500 28px sans-serif";x.fillText("A little direction",52,72);
+            const colors=["#4f6b3a","#9dbb7a","#d99a2b","#b5583c","#ebe5d6"];
             colors.forEach((color,i)=>{x.fillStyle=color;x.fillRect(52+i*173,120,156,245);
-              x.fillStyle="#68748b";x.font="18px monospace";x.fillText(color,55+i*173,410);});
+              x.fillStyle="#5f6352";x.font="18px monospace";x.fillText(color,55+i*173,410);});
             return c.toDataURL("image/png");''')
         product_clip(palette, 'Palette exploration', 'design, inspiration', favorite=True)
         product_clip('function keepWhatMatters(clips) {\n  return clips.filter(clip => clip.favorite);\n}\n\n// Small tools. A clearer workspace.',

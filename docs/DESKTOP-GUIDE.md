@@ -2,7 +2,7 @@
 
 ## Start with a clip
 
-Launch the desktop app. Capture starts paused on a new workspace. SnapNote opens as a small **quick-access** window with every navigation icon in the header, so a compact window is enough for everyday borrowing and copying. Use **Open workspace** whenever you want the full room; the window grows with you. Copy text or an image in another app, return to SnapNote, and select **Capture now**. Enable automatic capture if you want SnapNote to keep supported clipboard changes while it is running. Pause before copying private material.
+Launch the desktop app. Capture starts paused on a new workspace. SnapNote opens as a small **quick-access** window with an icon rail for every view, so a compact window is enough for everyday borrowing and copying. In any narrow window, **Folders and sessions** opens them in a drawer. Use **Open workspace** whenever you want the full room; the window grows with you. Copy text or an image in another app, return to SnapNote, and select **Capture now**. Enable automatic capture if you want SnapNote to keep supported clipboard changes while it is running. Pause before copying private material.
 
 Select a clip to inspect or edit it, then use **Copy clip**. Paste normally in your destination app. SnapNote preserves text indentation and line breaks. Copying the same content again reuses its clip rather than creating another entry.
 
@@ -24,7 +24,7 @@ OCR works locally and needs Tesseract with its language data installed and avail
 
 ## Keep writing in notes
 
-Your existing rich-text notes remain in **Notes**. Create, rename, switch and close notes with their tab controls. Formatting, lists, tasks, code, undo/redo, image paste and inline OCR are retained. Note search is separate from clip search. Closing a nonempty note asks before deleting it; keep a backup if you need it later.
+Your existing rich-text notes remain in **Notes**. Create, rename, switch and close notes from the notes list beside the editor. Formatting, lists, tasks, code, undo/redo, image paste and inline OCR are retained. Note search is separate from clip search. Closing a nonempty note asks before deleting it; keep a backup if you need it later.
 
 ## Reach the workspace quickly
 

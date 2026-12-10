@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import {
   EditorContent,
   NodeViewWrapper,
   ReactNodeViewRenderer,
   useEditor,
+  type ChainedCommands,
   type Editor,
   type NodeViewProps,
 } from "@tiptap/react";
@@ -16,210 +17,208 @@ import Highlight from "@tiptap/extension-highlight";
 import { TaskList, TaskItem } from "@tiptap/extension-list";
 import {
   Bold,
-  Italic,
-  Underline as UnderlineIcon,
-  Strikethrough,
-  Highlighter,
+  Code,
+  CodeXml,
+  Copy,
   Heading1,
   Heading2,
   Heading3,
+  Highlighter,
+  Italic,
   List,
   ListOrdered,
   ListTodo,
-  Quote,
-  Code,
   Minus,
-  Undo2,
+  Pencil,
+  Plus,
+  Quote,
   Redo2,
   ScanSearch,
-  Plus,
-  X,
-  Copy,
+  Search,
+  Strikethrough,
   Trash2,
+  Underline,
+  Undo2,
+  X,
+  type LucideIcon,
 } from "lucide-react";
-import { id, plainText, type Note, type ClipboardPayload } from "../workspace";
+import { id, plainText, type ClipboardPayload, type Note, type Workspace } from "../workspace";
 import type { AlertOptions, ConfirmOptions } from "./AppDialog";
+import { errorText, IconButton } from "./ui";
 
-// The original TipTap image view and extension factory are retained here.
-const readFileAsDataUrl = (file: Blob) =>
+export type Capture = { nonce: string; payload: ClipboardPayload };
+const readAsDataUrl = (blob: Blob) =>
   new Promise<string>((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(String(reader.result ?? ""));
     reader.onerror = () => reject(new Error("Failed to read image data."));
-    reader.readAsDataURL(file);
+    reader.readAsDataURL(blob);
   });
-
-const readUrlAsDataUrl = async (src: string) => {
-  const response = await fetch(src);
-  const blob = await response.blob();
-  return readFileAsDataUrl(blob);
+// Parsing note HTML is costly; unchanged notes keep their object identity.
+const textCache = new WeakMap<Note, string>();
+const noteText = (note: Note) => {
+  let text = textCache.get(note);
+  if (text === undefined) textCache.set(note, (text = plainText(note.content)));
+  return text;
 };
 
-const OCRImageNode = (props: NodeViewProps) => {
-  const [isExtracting, setIsExtracting] = useState(false);
+function OCRImageNode({ node, editor, getPos, deleteNode }: NodeViewProps) {
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-
-  const handleExtract = async () => {
-    const currentSrc = String(props.node.attrs.src ?? "");
-    if (!currentSrc || isExtracting) return;
-
+  const src = String(node.attrs.src ?? "");
+  const extract = async () => {
+    if (!src || busy) return;
+    setBusy(true);
+    setError("");
     try {
-      setIsExtracting(true);
-      setError("");
-      const base64Data = currentSrc.startsWith("data:image")
-        ? currentSrc
-        : await readUrlAsDataUrl(currentSrc);
-      const extracted = await invoke<string>("extract_text_from_image", {
+      const base64Data = src.startsWith("data:image")
+        ? src
+        : await readAsDataUrl(await (await fetch(src)).blob());
+      const text = await invoke<string>("extract_text_from_image", {
         base64Data,
       });
-      const position =
-        typeof props.getPos === "function" ? props.getPos() : null;
-
-      if (typeof position === "number") {
-        props.editor
+      const position = typeof getPos === "function" ? getPos() : null;
+      if (typeof position === "number")
+        editor
           .chain()
           .focus()
-          .insertContentAt(position + props.node.nodeSize, {
+          .insertContentAt(position + node.nodeSize, {
             type: "paragraph",
-            content: [
-              { type: "text", text: extracted || "(No text detected)" },
-            ],
+            content: [{ type: "text", text: text || "(No text detected)" }],
           })
           .run();
-      }
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      setError(message);
+    } catch (e) {
+      setError(errorText(e));
     } finally {
-      setIsExtracting(false);
+      setBusy(false);
     }
   };
-
   return (
     <NodeViewWrapper className="image-node-block">
-      <img
-        src={String(props.node.attrs.src ?? "")}
-        alt="Pasted"
-        className="note-image"
-      />
+      <img src={src} alt="Pasted" className="note-image" />
       <div className="note-image-actions" contentEditable={false}>
-        <button
-          type="button"
-          onClick={handleExtract}
-          className="ocr-button"
-          disabled={isExtracting}
-        >
-          <ScanSearch size={14} />
-          {isExtracting ? "Extracting..." : "Extract Text"}
+        <button type="button" className="ocr-button" disabled={busy} onClick={extract}>
+          <ScanSearch size={14} /> {busy ? "Extracting..." : "Extract Text"}
         </button>
         <button
           type="button"
-          className="delete-image-button"
-          onClick={() => {
-            // Keep removal separate from a just-pasted image or OCR insertion,
-            // so a single undo restores the image even after rapid actions.
-            props.editor.view.dispatch(closeHistory(props.editor.state.tr));
-            props.deleteNode();
-          }}
           aria-label="Delete image from note"
           title="Delete image from note (undo with Ctrl+Z)"
+          onClick={() => {
+            // A separate history step lets one undo restore the image even
+            // right after a paste or OCR insertion.
+            editor.view.dispatch(closeHistory(editor.state.tr));
+            deleteNode();
+          }}
         >
           <Trash2 size={14} /> Delete image
         </button>
       </div>
       {error && (
-        <p role="alert" className="image-error">
+        <p role="alert" className="inline-error">
           {error}
         </p>
       )}
     </NodeViewWrapper>
   );
-};
+}
 
-const OCRImage = Image.extend({
-  addNodeView() {
-    return ReactNodeViewRenderer(OCRImageNode);
-  },
-});
-
-/* ── Reusable editor extensions factory ─────────────── */
-const makeExtensions = () => [
-  StarterKit.configure({
-    horizontalRule: { HTMLAttributes: { class: "editor-hr" } },
-    link: { openOnClick: false, autolink: false },
+const extensions = () => [
+  StarterKit.configure({ link: { openOnClick: false, autolink: false } }),
+  Image.extend({
+    addNodeView: () => ReactNodeViewRenderer(OCRImageNode),
+  }).configure({
+    allowBase64: true,
   }),
-  OCRImage.configure({ allowBase64: true }),
   Highlight.configure({ multicolor: false }),
   Placeholder.configure({ placeholder: "Start typing your note…" }),
   TaskList,
   TaskItem.configure({ nested: true }),
 ];
 
+type Tool = [string, LucideIcon, (c: ChainedCommands) => ChainedCommands, string?, object?];
+const TOOL_GROUPS: Tool[][] = [
+  [
+    ["Bold", Bold, (c) => c.toggleBold(), "bold"],
+    ["Italic", Italic, (c) => c.toggleItalic(), "italic"],
+    ["Underline", Underline, (c) => c.toggleUnderline(), "underline"],
+    ["Strikethrough", Strikethrough, (c) => c.toggleStrike(), "strike"],
+    ["Highlight", Highlighter, (c) => c.toggleHighlight(), "highlight"],
+  ],
+  ([1, 2, 3] as const).map((level, i) => [
+    `Heading ${level}`,
+    [Heading1, Heading2, Heading3][i],
+    (c) => c.toggleHeading({ level }),
+    "heading",
+    { level },
+  ]),
+  [
+    ["Bullet list", List, (c) => c.toggleBulletList(), "bulletList"],
+    ["Ordered list", ListOrdered, (c) => c.toggleOrderedList(), "orderedList"],
+    ["Task list", ListTodo, (c) => c.toggleTaskList(), "taskList"],
+  ],
+  [
+    ["Blockquote", Quote, (c) => c.toggleBlockquote(), "blockquote"],
+    ["Inline code", Code, (c) => c.toggleCode(), "code"],
+    ["Code block", CodeXml, (c) => c.toggleCodeBlock(), "codeBlock"],
+    ["Horizontal rule", Minus, (c) => c.setHorizontalRule()],
+  ],
+  [
+    ["Undo", Undo2, (c) => c.undo()],
+    ["Redo", Redo2, (c) => c.redo()],
+  ],
+];
+
 export function insertPayload(editor: Editor, payload: ClipboardPayload) {
   if (payload.type === "image")
     return editor.chain().focus("end").setImage({ src: payload.data }).run();
-  else {
-    const content = payload.data
-      .split("\n")
-      .flatMap((line, index) => [
-        ...(index ? [{ type: "hardBreak" }] : []),
-        ...(line ? [{ type: "text", text: line }] : []),
-      ]);
-    return editor
-      .chain()
-      .focus("end")
-      .insertContent({ type: "paragraph", content })
-      .run();
-  }
+  // Insert literal text nodes (never HTML), keeping line breaks.
+  const content = payload.data
+    .split("\n")
+    .flatMap((line, i) => [
+      ...(i ? [{ type: "hardBreak" }] : []),
+      ...(line ? [{ type: "text", text: line }] : []),
+    ]);
+  return editor.chain().focus("end").insertContent({ type: "paragraph", content }).run();
 }
 
-function NoteEditor({
-  note,
-  onChange,
-  capture,
-  onClip,
-  onCaptureConsumed,
-  onAlert,
-}: {
+type EditorProps = {
   note: Note;
   onChange: (html: string) => void;
-  capture: { nonce: string; payload: ClipboardPayload } | null;
-  onClip: (payload: ClipboardPayload) => void;
+  capture: Capture | null;
   onCaptureConsumed: () => void;
+  onClip: (payload: ClipboardPayload) => void;
   onAlert: (options: AlertOptions) => Promise<void>;
-}) {
+};
+
+function NoteEditor({ note, onChange, capture, onCaptureConsumed, onClip, onAlert }: EditorProps) {
   const consumed = useRef<string | null>(null);
   const editor = useEditor({
-    extensions: makeExtensions(),
+    extensions: extensions(),
     content: note.content,
     shouldRerenderOnTransaction: true,
     editorProps: {
       attributes: { class: "tiptap-editor note-content" },
       handlePaste: (_view, event, slice) => {
-        const image = Array.from(event.clipboardData?.items ?? [])
+        const file = Array.from(event.clipboardData?.items ?? [])
           .find((item) => item.type.startsWith("image/"))
           ?.getAsFile();
         const html = event.clipboardData?.getData("text/html") ?? "";
-        const pastedDocument = html
-          ? new DOMParser().parseFromString(html, "text/html")
-          : null;
+        const pasted = html ? new DOMParser().parseFromString(html, "text/html") : null;
         const imageOnlyHtml = Boolean(
-          pastedDocument?.querySelector("img") &&
-          !pastedDocument.body.textContent?.trim(),
+          pasted?.querySelector("img") && !pasted.body.textContent?.trim(),
         );
-        // WebKit can expose a bitmap only in ProseMirror's parsed paste slice,
+        // WebKit can expose a bitmap only in ProseMirror's parsed slice,
         // with a temporary blob URL and no HTML/File in clipboardData.
         let parsedImage = false;
-        slice.content.descendants((node) => {
-          if (node.type.name === "image") parsedImage = true;
+        slice.content.descendants((n) => {
+          if (n.type.name === "image") parsedImage = true;
         });
         const imageOnlySlice =
-          parsedImage &&
-          !slice.content.textBetween(0, slice.content.size).trim();
-        if (!image && !((imageOnlyHtml || imageOnlySlice) && isTauri()))
-          return false;
+          parsedImage && !slice.content.textBetween(0, slice.content.size).trim();
+        if (!file && !((imageOnlyHtml || imageOnlySlice) && isTauri())) return false;
         event.preventDefault();
-        if (image && image.size > 8_000_000) {
+        if (file && file.size > 8_000_000) {
           void onAlert({
             title: "Image is too large",
             description: "Choose an image smaller than 8 MB.",
@@ -227,47 +226,38 @@ function NoteEditor({
           });
           return true;
         }
-        // WebKit may supply image-only HTML with a webkit-fake-url rather than a File.
-        // Resolve that clipboard bitmap natively before it becomes a transient note URL.
-        const imageData = image
-          ? readFileAsDataUrl(image)
-          : invoke<ClipboardPayload>("read_clipboard").then((payload) => {
-              if (payload.type !== "image")
-                throw new Error(
-                  "Copy the image again before pasting it into the note.",
-                );
-              return payload.data;
+        // Resolve WebKit's transient clipboard bitmap natively so the note
+        // stores self-contained image data.
+        const data = file
+          ? readAsDataUrl(file)
+          : invoke<ClipboardPayload>("read_clipboard").then((p) => {
+              if (p.type !== "image")
+                throw new Error("Copy the image again before pasting it into the note.");
+              return p.data;
             });
-        void imageData
-          .then((data) => {
-            if (editor && !editor.isDestroyed)
-              editor.chain().focus().setImage({ src: data }).run();
+        data
+          .then((src) => {
+            if (editor && !editor.isDestroyed) editor.chain().focus().setImage({ src }).run();
           })
-          .catch(
-            (error) =>
-              void onAlert({
-                title: "Could not paste image",
-                description:
-                  error instanceof Error ? error.message : String(error),
-                icon: "warning",
-              }),
+          .catch((e) =>
+            onAlert({
+              title: "Could not paste image",
+              description: errorText(e),
+              icon: "warning",
+            }),
           );
         return true;
       },
     },
     onUpdate: ({ editor }) => onChange(editor.getHTML()),
   });
+
   useEffect(() => {
     if (!editor || !capture) return;
     let active = true;
     const deliver = () => {
-      if (
-        !active ||
-        !editor.isInitialized ||
-        editor.isDestroyed ||
-        consumed.current === capture.nonce
-      )
-        return;
+      if (!active || !editor.isInitialized || editor.isDestroyed) return;
+      if (consumed.current === capture.nonce) return;
       if (insertPayload(editor, capture.payload)) {
         consumed.current = capture.nonce;
         onCaptureConsumed();
@@ -282,112 +272,30 @@ function NoteEditor({
       editor.off("create", created);
     };
   }, [editor, capture, onCaptureConsumed]);
+
   if (!editor) return null;
-  const tools = [
-    {
-      label: "Bold",
-      icon: Bold,
-      active: editor.isActive("bold"),
-      run: () => editor.chain().focus().toggleBold().run(),
-    },
-    {
-      label: "Italic",
-      icon: Italic,
-      active: editor.isActive("italic"),
-      run: () => editor.chain().focus().toggleItalic().run(),
-    },
-    {
-      label: "Underline",
-      icon: UnderlineIcon,
-      active: editor.isActive("underline"),
-      run: () => editor.chain().focus().toggleUnderline().run(),
-    },
-    {
-      label: "Strikethrough",
-      icon: Strikethrough,
-      active: editor.isActive("strike"),
-      run: () => editor.chain().focus().toggleStrike().run(),
-    },
-    {
-      label: "Highlight",
-      icon: Highlighter,
-      active: editor.isActive("highlight"),
-      run: () => editor.chain().focus().toggleHighlight().run(),
-    },
-    ...([1, 2, 3] as const).map((level, i) => ({
-      label: `Heading ${level}`,
-      icon: [Heading1, Heading2, Heading3][i],
-      active: editor.isActive("heading", { level }),
-      run: () => editor.chain().focus().toggleHeading({ level }).run(),
-    })),
-    {
-      label: "Bullet list",
-      icon: List,
-      active: editor.isActive("bulletList"),
-      run: () => editor.chain().focus().toggleBulletList().run(),
-    },
-    {
-      label: "Ordered list",
-      icon: ListOrdered,
-      active: editor.isActive("orderedList"),
-      run: () => editor.chain().focus().toggleOrderedList().run(),
-    },
-    {
-      label: "Task list",
-      icon: ListTodo,
-      active: editor.isActive("taskList"),
-      run: () => editor.chain().focus().toggleTaskList().run(),
-    },
-    {
-      label: "Blockquote",
-      icon: Quote,
-      active: editor.isActive("blockquote"),
-      run: () => editor.chain().focus().toggleBlockquote().run(),
-    },
-    {
-      label: "Inline code",
-      icon: Code,
-      active: editor.isActive("code"),
-      run: () => editor.chain().focus().toggleCode().run(),
-    },
-    {
-      label: "Code block",
-      icon: Code,
-      active: editor.isActive("codeBlock"),
-      run: () => editor.chain().focus().toggleCodeBlock().run(),
-    },
-    {
-      label: "Horizontal rule",
-      icon: Minus,
-      run: () => editor.chain().focus().setHorizontalRule().run(),
-    },
-    {
-      label: "Undo",
-      icon: Undo2,
-      run: () => editor.chain().focus().undo().run(),
-    },
-    {
-      label: "Redo",
-      icon: Redo2,
-      run: () => editor.chain().focus().redo().run(),
-    },
-  ];
   return (
-    <>
+    <div className="note-editor">
       <div className="note-toolbar" role="toolbar" aria-label="Note formatting">
-        {tools.map((t) => (
-          <button
-            key={t.label}
-            className={`icon-button ${t.active ? "active" : ""}`}
-            title={t.label}
-            aria-label={t.label}
-            aria-pressed={Boolean(t.active)}
-            onClick={t.run}
-          >
-            <t.icon size={16} />
-          </button>
+        {TOOL_GROUPS.map((group, i) => (
+          <div className="tool-group" key={i}>
+            {group.map(([label, icon, command, name, attrs]) => {
+              const active = Boolean(name && editor.isActive(name, attrs));
+              return (
+                <IconButton
+                  key={label}
+                  label={label}
+                  icon={icon}
+                  className={active ? "active" : ""}
+                  aria-pressed={active}
+                  onClick={() => command(editor.chain().focus()).run()}
+                />
+              );
+            })}
+          </div>
         ))}
         <button
+          type="button"
           className="text-button"
           disabled={!editor.getText().length}
           onClick={() =>
@@ -397,155 +305,150 @@ function NoteEditor({
             })
           }
         >
-          <Copy size={14} /> Save text as clip
+          <Copy size={14} /> Save as clip
         </button>
       </div>
       <div className="note-paper">
         <EditorContent editor={editor} />
       </div>
-    </>
+    </div>
   );
 }
 
-export default function NotesWorkspace({
-  notes,
-  activeId,
-  onNotesChange,
-  onSelect,
-  capture,
-  onClip,
-  onCaptureConsumed,
-  onConfirm,
-  onAlert,
-}: {
-  notes: Note[];
-  activeId: string;
-  onNotesChange: (notes: Note[]) => void;
+type Props = Omit<EditorProps, "note" | "onChange"> & {
+  workspace: Workspace;
+  mutate: (fn: (w: Workspace) => Workspace) => void;
   onSelect: (id: string) => void;
-  capture: { nonce: string; payload: ClipboardPayload } | null;
-  onClip: (payload: ClipboardPayload) => void;
-  onCaptureConsumed: () => void;
   onConfirm: (options: ConfirmOptions) => Promise<boolean>;
-  onAlert: (options: AlertOptions) => Promise<void>;
-}) {
-  const active = notes.find((n) => n.id === activeId) ?? notes[0];
+  searchRef: RefObject<HTMLInputElement | null>;
+};
+
+export default function NotesWorkspace({
+  workspace,
+  mutate,
+  onSelect,
+  onConfirm,
+  searchRef,
+  ...editor
+}: Props) {
+  const { notes, activeNoteId } = workspace;
+  const active = notes.find((n) => n.id === activeNoteId) ?? notes[0];
   const [renaming, setRenaming] = useState<string | null>(null);
-  const [noteQuery, setNoteQuery] = useState("");
-  const filteredNotes = notes.filter((n) =>
-    `${n.title} ${plainText(n.content)}`
-      .toLocaleLowerCase()
-      .includes(noteQuery.toLocaleLowerCase()),
-  );
+  const [query, setQuery] = useState("");
+  const q = query.toLocaleLowerCase();
+  const shown = notes.filter((n) => `${n.title} ${noteText(n)}`.toLocaleLowerCase().includes(q));
+  const patch = (noteId: string, change: Partial<Note>) =>
+    mutate((w) => ({
+      ...w,
+      notes: w.notes.map((n) => (n.id === noteId ? { ...n, ...change } : n)),
+    }));
   const add = () => {
     const note = { id: id(), title: "Untitled", content: "" };
-    onNotesChange([...notes, note]);
+    mutate((w) => ({ ...w, notes: [...w.notes, note] }));
     onSelect(note.id);
   };
-  const close = async (note: Note) => {
+  const remove = async (note: Note) => {
     if (notes.length === 1) return;
-    if (note.content) {
-      const confirmed = await onConfirm({
+    const confirmed =
+      !note.content ||
+      (await onConfirm({
         title: `Delete “${note.title}”?`,
         description:
           "This note and its content will be permanently removed. Export a backup first if you want to keep a copy.",
         confirmLabel: "Delete note",
         tone: "danger",
         icon: "delete",
-      });
-      if (!confirmed) return;
-    }
-    const next = notes.filter((n) => n.id !== note.id);
-    onNotesChange(next);
-    if (note.id === activeId) onSelect(next[0].id);
+      }));
+    if (!confirmed) return;
+    mutate((w) => {
+      const rest = w.notes.filter((n) => n.id !== note.id);
+      if (!rest.length) return w;
+      const stillActive = rest.some((n) => n.id === w.activeNoteId);
+      return {
+        ...w,
+        notes: rest,
+        activeNoteId: stillActive ? w.activeNoteId : rest[0].id,
+      };
+    });
   };
+
   return (
     <section className="notes-workspace">
-      <label className="note-search">
-        <span>Find a note</span>
-        <input
-          aria-label="Search notes"
-          placeholder="Search titles and note text…"
-          value={noteQuery}
-          onChange={(e) => setNoteQuery(e.target.value)}
-        />
-        <small>{filteredNotes.length} notes</small>
-      </label>
-      <div className="note-tabs" role="tablist" aria-label="Notes">
-        {filteredNotes.map((note) => (
-          <div
-            className={`note-tab ${note.id === active.id ? "active" : ""}`}
-            key={note.id}
-          >
-            {renaming === note.id ? (
-              <input
-                autoFocus
-                aria-label="Note name"
-                defaultValue={note.title}
-                onBlur={(e) => {
-                  onNotesChange(
-                    notes.map((n) =>
-                      n.id === note.id
-                        ? { ...n, title: e.target.value.trim() || "Untitled" }
-                        : n,
-                    ),
-                  );
-                  setRenaming(null);
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") e.currentTarget.blur();
-                  if (e.key === "Escape") setRenaming(null);
-                }}
-              />
-            ) : (
-              <button
-                role="tab"
-                aria-selected={note.id === active.id}
-                onClick={() => onSelect(note.id)}
-                onDoubleClick={() => setRenaming(note.id)}
-              >
-                {note.title}
-              </button>
-            )}
-            <button
-              className="icon-button small"
-              title="Rename note"
-              aria-label={`Rename ${note.title}`}
-              onClick={() => setRenaming(note.id)}
-            >
-              ✎
-            </button>
-            {notes.length > 1 && (
-              <button
-                className="icon-button small"
-                aria-label={`Close ${note.title}`}
-                onClick={() => void close(note)}
-              >
-                <X size={12} />
-              </button>
-            )}
-          </div>
-        ))}
-        <button
-          className="icon-button"
-          title="New note"
-          aria-label="New note"
-          onClick={add}
-        >
-          <Plus size={17} />
+      <aside className="notes-index">
+        <label className="search-field compact">
+          <Search size={15} />
+          <input
+            ref={searchRef}
+            aria-label="Search notes"
+            placeholder="Find a note…"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+          <small>{shown.length}</small>
+        </label>
+        <div className="note-tabs" role="tablist" aria-label="Notes">
+          {shown.map((note) => (
+            <div className={`note-tab ${note.id === active.id ? "active" : ""}`} key={note.id}>
+              {renaming === note.id ? (
+                <input
+                  autoFocus
+                  aria-label="Note name"
+                  defaultValue={note.title}
+                  onBlur={(e) => {
+                    patch(note.id, {
+                      title: e.target.value.trim() || "Untitled",
+                    });
+                    setRenaming(null);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") e.currentTarget.blur();
+                    if (e.key === "Escape") setRenaming(null);
+                  }}
+                />
+              ) : (
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={note.id === active.id}
+                  onClick={() => onSelect(note.id)}
+                  onDoubleClick={() => setRenaming(note.id)}
+                >
+                  <strong>{note.title}</strong>
+                  <small>{noteText(note).slice(0, 90) || "Empty note"}</small>
+                </button>
+              )}
+              <span className="note-tab-actions">
+                <IconButton
+                  className="small"
+                  label={`Rename ${note.title}`}
+                  title="Rename note"
+                  icon={Pencil}
+                  size={13}
+                  onClick={() => setRenaming(note.id)}
+                />
+                {notes.length > 1 && (
+                  <IconButton
+                    className="small"
+                    label={`Close ${note.title}`}
+                    title="Delete note"
+                    icon={X}
+                    size={13}
+                    onClick={() => void remove(note)}
+                  />
+                )}
+              </span>
+            </div>
+          ))}
+        </div>
+        <button type="button" className="button new-note" aria-label="New note" onClick={add}>
+          <Plus size={15} /> New note
         </button>
-      </div>
+      </aside>
       <NoteEditor
         key={active.id}
         note={active}
-        onChange={(content) =>
-          onNotesChange(
-            notes.map((n) => (n.id === active.id ? { ...n, content } : n)),
-          )
-        }
-        capture={capture}
-        onClip={onClip}
-        onCaptureConsumed={onCaptureConsumed}
-        onAlert={onAlert}
+        onChange={(content) => patch(active.id, { content })}
+        {...editor}
       />
     </section>
   );

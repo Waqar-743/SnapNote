@@ -61,32 +61,18 @@ fn clipboard_sequence() -> Option<u32> {
     None
 }
 
-fn capture_shortcut_for_platform() -> Shortcut {
-    #[cfg(target_os = "macos")]
-    {
-        Shortcut::new(Some(Modifiers::META | Modifiers::ALT), Code::KeyC)
-    }
+/// Command on macOS development builds, Control everywhere else.
+#[cfg(target_os = "macos")]
+const PRIMARY: Modifiers = Modifiers::META;
+#[cfg(not(target_os = "macos"))]
+const PRIMARY: Modifiers = Modifiers::CONTROL;
 
-    #[cfg(not(target_os = "macos"))]
-    {
-        Shortcut::new(Some(Modifiers::CONTROL | Modifiers::ALT), Code::KeyC)
-    }
-}
-
-fn show_app_shortcut_for_platform() -> Shortcut {
-    #[cfg(target_os = "macos")]
-    {
-        Shortcut::new(Some(Modifiers::META | Modifiers::ALT), Code::KeyO)
-    }
-
-    #[cfg(not(target_os = "macos"))]
-    {
-        Shortcut::new(Some(Modifiers::CONTROL | Modifiers::ALT), Code::KeyO)
-    }
-}
-
-fn quick_access_shortcut() -> Shortcut {
-    Shortcut::new(Some(Modifiers::ALT), Code::KeyX)
+fn warn(app: &tauri::AppHandle, message: String) {
+    app.state::<WorkspaceState>()
+        .warnings
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .push(message);
 }
 
 /// Surface the main window on demand, even if it was hidden from the tray or never shown.
@@ -412,6 +398,11 @@ fn close_pinned_images(app: tauri::AppHandle) -> Result<(), String> {
     close_all_pinned_images(&app)
 }
 
+#[tauri::command]
+fn quit_app(app: tauri::AppHandle) {
+    app.exit(0);
+}
+
 /// Closing the main window keeps SnapNote resident so Alt+X reopens it at any time.
 #[tauri::command]
 fn finish_close(app: tauri::AppHandle) -> Result<(), String> {
@@ -477,9 +468,9 @@ async fn extract_text_from_image(base64_data: String) -> Result<String, String> 
 }
 
 fn main() {
-    let capture_shortcut = capture_shortcut_for_platform();
-    let show_app_shortcut = show_app_shortcut_for_platform();
-    let quick_access_shortcut = quick_access_shortcut();
+    let capture_shortcut = Shortcut::new(Some(PRIMARY | Modifiers::ALT), Code::KeyC);
+    let show_app_shortcut = Shortcut::new(Some(PRIMARY | Modifiers::ALT), Code::KeyO);
+    let quick_access_shortcut = Shortcut::new(Some(Modifiers::ALT), Code::KeyX);
     let capture_handler_shortcut = capture_shortcut.clone();
     let show_handler_shortcut = show_app_shortcut.clone();
     let quick_handler_shortcut = quick_access_shortcut.clone();
@@ -536,11 +527,7 @@ fn main() {
                 ("Quick access", quick_access_shortcut),
             ] {
                 if let Err(error) = app.global_shortcut().register(shortcut) {
-                    app.state::<WorkspaceState>()
-                        .warnings
-                        .lock()
-                        .unwrap_or_else(|e| e.into_inner())
-                        .push(format!("{name} shortcut unavailable: {error}"));
+                    warn(app.handle(), format!("{name} shortcut unavailable: {error}"));
                 }
             }
             // A resident tray keeps Alt+X alive after the window is closed.
@@ -556,7 +543,16 @@ fn main() {
                 .on_menu_event(|app, event| match event.id.as_ref() {
                     "quick" => show_main_window(app, true),
                     "show" => show_main_window(app, false),
-                    "quit" => app.exit(0),
+                    "quit" => {
+                        // Let the workspace flush its last save, then exit even
+                        // if the window never answers.
+                        let _ = app.emit("quit-requested", ());
+                        let handle = app.clone();
+                        std::thread::spawn(move || {
+                            std::thread::sleep(Duration::from_secs(3));
+                            handle.exit(0);
+                        });
+                    }
                     _ => {}
                 });
             let tray_builder = match app.default_window_icon() {
@@ -564,11 +560,7 @@ fn main() {
                 None => tray_builder,
             };
             if let Err(error) = tray_builder.build(app) {
-                app.state::<WorkspaceState>()
-                    .warnings
-                    .lock()
-                    .unwrap_or_else(|e| e.into_inner())
-                    .push(format!("Tray icon unavailable: {error}"));
+                warn(app.handle(), format!("Tray icon unavailable: {error}"));
             }
             let handle = app.handle().clone();
             let mut last_warning = String::new();
@@ -620,6 +612,7 @@ fn main() {
             pinned_image,
             close_pinned_images,
             finish_close,
+            quit_app,
             export_backup
         ])
         .run(tauri::generate_context!())

@@ -38,9 +38,7 @@ test("retention preserves favorites, snippets, and organized content", () => {
       };
   }
   assert.equal(w.clips.length, 24);
-  assert.ok(
-    [0, 1, 2, 3].every((i) => w.clips.some((c) => c.data === `clip ${i}`)),
-  );
+  assert.ok([0, 1, 2, 3].every((i) => w.clips.some((c) => c.data === `clip ${i}`)));
 });
 test("search covers all query terms across title, content, tags, and OCR", () => {
   let w = addClip(freshWorkspace(), { type: "text", data: "Project schedule" });
@@ -52,13 +50,8 @@ test("invalid imports and executable image formats are rejected without mutating
   const w = freshWorkspace();
   const original = JSON.stringify(w);
   assert.throws(() => validateWorkspace({ ...w, notes: [{ id: "bad" }] }));
-  assert.throws(() =>
-    validateWorkspace({ ...w, settings: { ...w.settings, historyLimit: -1 } }),
-  );
-  assert.equal(
-    addClip(w, { type: "image", data: "data:image/svg+xml;base64,AAAA" }),
-    w,
-  );
+  assert.throws(() => validateWorkspace({ ...w, settings: { ...w.settings, historyLimit: -1 } }));
+  assert.equal(addClip(w, { type: "image", data: "data:image/svg+xml;base64,AAAA" }), w);
   assert.equal(JSON.stringify(w), original);
 });
 test("merge preserves both conflicting notes and remaps colliding group IDs", () => {
@@ -86,10 +79,7 @@ test("encrypted backup round-trip, wrong password, and tampering", async () => {
   const backup = await createBackup(w, "correct horse battery staple");
   assert.ok(!backup.includes("a private note"));
   assert.deepEqual(await readBackup(backup, "correct horse battery staple"), w);
-  await assert.rejects(
-    readBackup(backup, "incorrect password"),
-    /Unable to unlock/,
-  );
+  await assert.rejects(readBackup(backup, "incorrect password"), /Unable to unlock/);
   const modified = JSON.parse(backup);
   modified.data = modified.data.slice(0, -8) + "AAAAAAA=";
   await assert.rejects(
@@ -142,8 +132,5 @@ test("merging a duplicate restores missing organization and extracted image text
   assert.equal(searchClips(merged.clips, "Recovered scan").length, 1);
   assert.equal(current.clips[0].ocr, "");
   merged.clips[0].ocr = "A newer extraction";
-  assert.equal(
-    mergeWorkspace(merged, incoming).clips[0].ocr,
-    "A newer extraction",
-  );
+  assert.equal(mergeWorkspace(merged, incoming).clips[0].ocr, "A newer extraction");
 });

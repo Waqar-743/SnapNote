@@ -1,0 +1,362 @@
+import { useRef, useState, type ReactNode } from "react";
+import { invoke, isTauri } from "@tauri-apps/api/core";
+import { Download, ExternalLink, Lock, ShieldCheck, Trash2, Upload, X } from "lucide-react";
+import { version } from "../../package.json";
+import { createBackup, readBackup } from "../backup";
+import { download, enableWorkspaceEncryption, encryptedWorkspace } from "../storage";
+import {
+  mergeWorkspace,
+  protectedClip,
+  pruneClips,
+  type Settings,
+  type Workspace,
+} from "../workspace";
+import type { ConfirmOptions } from "./AppDialog";
+import { IconButton } from "./ui";
+
+const native = isTauri();
+const PROJECT_URL = "https://github.com/Waqar-743/SnapNote";
+export const SHORTCUTS = [
+  ["Alt + X", "Show / hide quick access"],
+  ["Ctrl + Alt + C", "Capture into the active note"],
+  ["Ctrl + Alt + O", "Show SnapNote"],
+  ["Ctrl + K", "Search clips or notes"],
+  ["Ctrl + B / I / U", "Format note text"],
+  ["Ctrl + Shift + X", "Strikethrough"],
+  ["Ctrl + Shift + H", "Highlight"],
+  ["Ctrl + Z", "Undo in notes"],
+  ["Ctrl + Shift + Z", "Redo in notes"],
+  ["Escape", "Close current panel"],
+];
+
+type Props = {
+  mode: "settings" | "help";
+  onClose: () => void;
+  messages: ReactNode;
+  latest: { current: Workspace | null };
+  setWorkspace: (w: Workspace) => void;
+  mutate: (fn: (w: Workspace) => Workspace) => void;
+  run: (action: () => Promise<void>) => Promise<void>;
+  notify: (message: string) => void;
+  confirm: (options: ConfirmOptions) => Promise<boolean>;
+  floating: boolean;
+  setFloating: (enabled: boolean) => void;
+  onLock: () => void;
+  onCleared: () => void;
+};
+
+export default function SettingsPanel(props: Props) {
+  const { mode, latest, mutate, run, notify, confirm } = props;
+  const settings = latest.current!.settings;
+  const [busy, setBusy] = useState(false);
+  const [vault, setVault] = useState({ password: "", confirmation: "" });
+  const [backupPassword, setBackupPassword] = useState("");
+  const importRef = useRef<HTMLInputElement>(null);
+  const busyRun = (action: () => Promise<void>) =>
+    run(async () => {
+      setBusy(true);
+      try {
+        await action();
+      } finally {
+        setBusy(false);
+      }
+    });
+  const setSetting = <K extends keyof Settings>(key: K, value: Settings[K]) =>
+    mutate((w) => ({ ...w, settings: { ...w.settings, [key]: value } }));
+
+  const changeLimit = async (limit: number) => {
+    const w = latest.current!;
+    const removed = w.clips.length - pruneClips(w.clips, limit).length;
+    if (
+      removed &&
+      !(await confirm({
+        title: `Remove ${removed} older ${removed === 1 ? "clip" : "clips"}?`,
+        description: `Keeping ${limit} clips removes the oldest unorganized ones now. Favorites, snippets, and grouped clips are kept.`,
+        confirmLabel: "Apply limit",
+        tone: "danger",
+        icon: "warning",
+      }))
+    )
+      return;
+    mutate((w) => ({
+      ...w,
+      settings: { ...w.settings, historyLimit: limit },
+      clips: pruneClips(w.clips, limit),
+    }));
+  };
+  const encrypt = () =>
+    run(async () => {
+      if (vault.password !== vault.confirmation)
+        throw new Error("The workspace passwords do not match.");
+      const ok = await confirm({
+        title: "Encrypt local workspace?",
+        description:
+          "This encrypts your workspace and removes old plaintext copies after saving. Keep your password and a backup safe—there is no password recovery.",
+        confirmLabel: "Encrypt workspace",
+        icon: "warning",
+      });
+      if (!ok) return;
+      await busyRun(async () => {
+        await enableWorkspaceEncryption(latest.current!, vault.password);
+        setVault({ password: "", confirmation: "" });
+        notify("Your local workspace is now password encrypted.");
+      });
+    });
+  const exportBackup = () =>
+    busyRun(async () => {
+      const data = await createBackup(latest.current!, backupPassword);
+      if (native) {
+        notify(`Backup saved: ${await invoke<string>("export_backup", { data })}`);
+      } else {
+        download(`SnapNote-backup-${new Date().toISOString().slice(0, 10)}.json`, data);
+        notify("Backup downloaded.");
+      }
+    });
+  const importBackup = (file: File) =>
+    busyRun(async () => {
+      if (file.size > 200_000_000) throw new Error("Choose a backup smaller than 200 MB.");
+      const incoming = await readBackup(await file.text(), backupPassword);
+      // Merge and validate before any state update, so a failure changes nothing.
+      props.setWorkspace(mergeWorkspace(latest.current!, incoming));
+      notify("Backup merged. Existing notes were preserved.");
+    });
+  const clearHistory = async () => {
+    const ok = await confirm({
+      title: "Clear recent history?",
+      description:
+        "Unorganized clips will be removed. Favorites, snippets, grouped clips, and notes will be kept.",
+      confirmLabel: "Clear history",
+      tone: "danger",
+      icon: "delete",
+    });
+    if (!ok) return;
+    mutate((w) => ({ ...w, clips: w.clips.filter(protectedClip) }));
+    props.onCleared();
+    notify("Recent history cleared.");
+  };
+  const password = (key: keyof typeof vault, label: string, placeholder: string) => (
+    <label className="field-label">
+      {label}
+      <input
+        type="password"
+        autoComplete="new-password"
+        value={vault[key]}
+        placeholder={placeholder}
+        onChange={(e) => setVault({ ...vault, [key]: e.target.value })}
+      />
+    </label>
+  );
+
+  return (
+    <div className="modal-backdrop" onClick={props.onClose}>
+      <section
+        className={`modal ${mode}`}
+        role="dialog"
+        aria-modal="true"
+        aria-label={mode === "settings" ? "Settings and privacy" : "Keyboard shortcuts"}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <header className="modal-heading">
+          <div>
+            <h2>{mode === "settings" ? "Settings & privacy" : "Keyboard shortcuts"}</h2>
+            <p>
+              {mode === "settings"
+                ? "Local by default. You decide what stays."
+                : "Keep your hands where your ideas happen."}
+            </p>
+          </div>
+          <IconButton autoFocus label="Close dialog" icon={X} size={18} onClick={props.onClose} />
+        </header>
+        {props.messages}
+        {mode === "help" ? (
+          <div className="shortcut-list">
+            {SHORTCUTS.map(([key, label]) => (
+              <div key={key}>
+                <span>{label}</span>
+                <kbd>{key}</kbd>
+              </div>
+            ))}
+            <p className="muted">
+              On macOS, use Command in place of Ctrl. Global shortcuts can be reserved by another
+              app; conflicts appear in the workspace.
+            </p>
+          </div>
+        ) : (
+          <div className="settings-grid">
+            <div className="settings-column">
+              <section className="settings-card" aria-label="About SnapNote">
+                <h3>About SnapNote</h3>
+                <p>
+                  Version <strong>{version}</strong> · Developer <strong>Waqar Ahmed</strong>
+                </p>
+                <button
+                  type="button"
+                  className="text-button"
+                  onClick={() =>
+                    void run(async () => {
+                      if (native)
+                        await invoke("plugin:opener|open_url", {
+                          url: PROJECT_URL,
+                        });
+                      else window.open(PROJECT_URL, "_blank", "noopener");
+                    })
+                  }
+                >
+                  <ExternalLink size={13} /> Source, docs, and releases on GitHub
+                </button>
+              </section>
+              <section className="settings-card">
+                <h3>Clipboard & privacy</h3>
+                <label className="setting-row">
+                  <span>
+                    <strong>Automatic clipboard history</strong>
+                    <small>
+                      Capture text and images while SnapNote runs. Pause before copying secrets.
+                    </small>
+                  </span>
+                  <input
+                    type="checkbox"
+                    className="switch"
+                    disabled={!native}
+                    checked={settings.capture}
+                    onChange={(e) => setSetting("capture", e.target.checked)}
+                  />
+                </label>
+                <label className="setting-row">
+                  <span>
+                    <strong>History limit</strong>
+                    <small>Favorites, snippets, and grouped clips are always kept.</small>
+                  </span>
+                  <select
+                    aria-label="History limit"
+                    value={settings.historyLimit}
+                    onChange={(e) => void changeLimit(Number(e.target.value))}
+                  >
+                    {[50, 100, 200, 500, 1000, 2000].map((n) => (
+                      <option key={n} value={n}>
+                        {n} clips
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="setting-row">
+                  <span>
+                    <strong>Float above other apps</strong>
+                    <small>Keep the workspace within reach.</small>
+                  </span>
+                  <input
+                    type="checkbox"
+                    className="switch"
+                    checked={props.floating}
+                    onChange={(e) => props.setFloating(e.target.checked)}
+                  />
+                </label>
+                <p className="privacy-note">
+                  <ShieldCheck size={16} />
+                  <span>
+                    Data stays in this app’s local profile. No sync, no telemetry.{" "}
+                    {encryptedWorkspace
+                      ? "Your workspace is password encrypted on disk."
+                      : "Turn on encryption to protect notes and clips at rest."}
+                  </span>
+                </p>
+              </section>
+              <section className="settings-card">
+                <h3>Window & tray</h3>
+                <p className="muted">
+                  Closing the window keeps SnapNote in the system tray so Alt+X stays available;
+                  press Alt+X again to hide quick access. Choose “Quit SnapNote” in the tray menu to
+                  exit.
+                </p>
+              </section>
+            </div>
+            <div className="settings-column">
+              <section className="settings-card">
+                <h3>{encryptedWorkspace ? "Encrypted workspace" : "Protect local storage"}</h3>
+                {encryptedWorkspace ? (
+                  <button type="button" className="button" onClick={props.onLock}>
+                    <Lock size={15} /> Lock workspace now
+                  </button>
+                ) : (
+                  <>
+                    <p className="muted">
+                      AES-256-GCM encryption for notes, clips, and images. The password is needed at
+                      every launch and cannot be recovered.
+                    </p>
+                    <div className="field-row">
+                      {password("password", "New password", "At least 10 characters")}
+                      {password("confirmation", "Confirm", "Repeat the workspace password")}
+                    </div>
+                    <button
+                      type="button"
+                      className="button"
+                      disabled={busy}
+                      onClick={() => void encrypt()}
+                    >
+                      <ShieldCheck size={15} />{" "}
+                      {busy ? "Encrypting…" : "Enable workspace encryption"}
+                    </button>
+                  </>
+                )}
+              </section>
+              <section className="settings-card">
+                <h3>Backup & recovery</h3>
+                <p className="muted">
+                  Export everything to JSON. Import merges and never replaces existing notes.
+                </p>
+                <label className="field-label">
+                  Backup password (optional)
+                  <input
+                    type="password"
+                    autoComplete="new-password"
+                    value={backupPassword}
+                    onChange={(e) => setBackupPassword(e.target.value)}
+                    placeholder="10+ characters to encrypt; blank for plain JSON"
+                  />
+                </label>
+                <div className="button-row">
+                  <button
+                    type="button"
+                    className="button"
+                    disabled={busy}
+                    onClick={() => void exportBackup()}
+                  >
+                    <Download size={15} /> {busy ? "Preparing…" : "Export backup"}
+                  </button>
+                  <button
+                    type="button"
+                    className="button"
+                    disabled={busy}
+                    onClick={() => importRef.current?.click()}
+                  >
+                    <Upload size={15} /> Import backup
+                  </button>
+                </div>
+                <input
+                  ref={importRef}
+                  type="file"
+                  accept=".json,application/json"
+                  hidden
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    e.target.value = "";
+                    if (file) void importBackup(file);
+                  }}
+                />
+              </section>
+              <section className="settings-card danger-zone">
+                <h3>Clear recent history</h3>
+                <p className="muted">
+                  Removes unorganized clips. Favorites, snippets, grouped clips, and notes stay.
+                </p>
+                <button type="button" className="button danger" onClick={() => void clearHistory()}>
+                  <Trash2 size={15} /> Clear recent history
+                </button>
+              </section>
+            </div>
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}

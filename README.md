@@ -1,8 +1,8 @@
 <p align="center">
   <a href="https://waqar-743.github.io/SnapNote/">
     <picture>
-      <source media="(prefers-color-scheme: dark)" srcset="SnapNote-icon-dark.png">
-      <img src="SnapNote-icon-light.png" alt="SnapNote — Private Clipboard Manager and Notes Workspace for Windows" width="88">
+      <source media="(prefers-color-scheme: dark)" srcset="website/dist/assets/icon-dark.png">
+      <img src="website/dist/assets/icon-light.png" alt="SnapNote — Private Clipboard Manager and Notes Workspace for Windows" width="88">
     </picture>
   </a>
 </p>
@@ -32,10 +32,10 @@
 <br>
 
 <p align="center">
-  <a href="https://waqar-743.github.io/SnapNote/#screenshots">
+  <a href="https://waqar-743.github.io/SnapNote/#top">
     <picture>
-      <source media="(prefers-color-scheme: dark)" srcset="docs/product/workspace-dark.png">
-      <img src="docs/product/workspace-light.png" alt="SnapNote workspace showing searchable clipboard cards, folders, snippets, and rich notes" width="880">
+      <source media="(prefers-color-scheme: dark)" srcset="website/dist/assets/workspace-dark.png">
+      <img src="website/dist/assets/workspace-light.png" alt="SnapNote workspace showing searchable clipboard cards, folders, snippets, and rich notes" width="880">
     </picture>
   </a>
 </p>
@@ -50,7 +50,7 @@ You copy a useful command, a paragraph from an article, a screenshot, or a messa
 
 ## Key Features
 
-- **Unified Frameless Desktop Interface** — Single custom title bar with integrated Minimize, Maximize/Restore, and Close controls, drag/double-click maximize, 1-click **Keep on top** pin toggle, custom theme-matched dialogs, and warm light & dark modes.
+- **Paper Studio Desktop Interface** — A calm frameless window with its own title bar, sidebar of views, folders and sessions, a 1-click **Keep on top** pin, theme-matched dialogs, warm light & dark "night desk" themes, and a layout that adapts down to the compact quick-access window.
 - **Floating `Alt + X` Quick Access** — Press `Alt + X` from any Windows app to pop up a compact searchable clipboard window. Press it again to hide it back to the system tray.
 - **Searchable Clipboard History** — Automatically captures, deduplicates, and indexes text, links, and images locally. Every text, link, snippet, and image card includes 1-click **Copy** confirmation and direct **Delete**, plus multi-select bulk copy and bulk delete.
 - **Folders, Sessions & Favorites** — Park long-term projects in folders, group research into sessions, and star favorites so clearing history always preserves what matters.
@@ -123,7 +123,6 @@ npm run tauri build
 - **Official Website:** [waqar-743.github.io/SnapNote](https://waqar-743.github.io/SnapNote/) ([website source & preview](website/README.md))
 - **Releases & Installers:** [GitHub Releases](https://github.com/Waqar-743/SnapNote/releases)
 - **Desktop User Guide:** [docs/DESKTOP-GUIDE.md](docs/DESKTOP-GUIDE.md)
-- **Architecture Strategy:** [docs/DESKTOP-STRATEGY.md](docs/DESKTOP-STRATEGY.md)
-- **Project Status:** [docs/PROJECT-STATUS.md](docs/PROJECT-STATUS.md)
-- **Automated Validation Evidence:** [docs/testing/README.md](docs/testing/README.md)
+- **Architecture:** [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
+- **Release Notes:** [docs/releases](docs/releases)
 - **Author:** [Waqar Ahmed (@Waqar-743)](https://github.com/Waqar-743)

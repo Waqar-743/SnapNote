@@ -13,6 +13,11 @@ export type Clip = ClipboardPayload & {
   ocr: string;
   snippet: boolean;
 };
+export type Settings = {
+  capture: boolean;
+  historyLimit: number;
+  theme: "light" | "dark";
+};
 export type Workspace = {
   version: 2;
   clips: Clip[];
@@ -20,16 +25,54 @@ export type Workspace = {
   activeNoteId: string;
   folders: Group[];
   sessions: Group[];
-  settings: { capture: boolean; historyLimit: number; theme: "light" | "dark" };
+  settings: Settings;
 };
+export type View =
+  | "all"
+  | "favorites"
+  | "text"
+  | "image"
+  | "notes"
+  | "snippets"
+  | `folder:${string}`
+  | `session:${string}`;
+
 export const id = () => crypto.randomUUID();
 export const MAX_DATA_LENGTH = 12_000_000;
+const MAX_HISTORY_BYTES = 80_000_000;
+const TEMPLATE = /\{\{\s*([^{}]+?)\s*\}\}/g;
+
 export const imageData = (value: string) =>
   /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=\r\n]+$/.test(value);
-export const plainText = (html: string) => {
-  const doc = new DOMParser().parseFromString(html, "text/html");
-  return doc.body.textContent ?? "";
-};
+/** Visible text of note HTML, with block boundaries kept as spaces. */
+export const plainText = (html: string) =>
+  new DOMParser().parseFromString(
+    html.replace(/<\/(p|h\d|li|blockquote|pre)>/g, " $&"),
+    "text/html",
+  ).body.textContent ?? "";
+export const clipKind = (c: Clip) =>
+  c.snippet
+    ? "Snippet"
+    : c.type === "image"
+      ? "Image"
+      : /^https?:\/\//.test(c.data)
+        ? "Link"
+        : "Text";
+export const parseTags = (value: string) =>
+  [
+    ...new Set(
+      value
+        .split(",")
+        .map((t) => t.trim().slice(0, 100))
+        .filter(Boolean),
+    ),
+  ].slice(0, 20);
+export const templateVariables = (text: string) => [
+  ...new Set([...text.matchAll(TEMPLATE)].map((m) => m[1].trim())),
+];
+export const fillTemplate = (text: string, values: Record<string, string>) =>
+  text.replace(TEMPLATE, (match, key: string) => values[key.trim()] ?? match);
+
 export function freshWorkspace(): Workspace {
   const note = { id: id(), title: "Untitled", content: "" };
   return {
@@ -42,6 +85,9 @@ export function freshWorkspace(): Workspace {
     settings: { capture: false, historyLimit: 200, theme: "light" },
   };
 }
+
+const uniqueIds = (items: { id: string }[]) =>
+  new Set(items.map((x) => x.id)).size === items.length;
 export function validNotes(value: unknown): value is Note[] {
   return (
     Array.isArray(value) &&
@@ -55,67 +101,76 @@ export function validNotes(value: unknown): value is Note[] {
         typeof n.content === "string" &&
         n.content.length <= MAX_DATA_LENGTH,
     ) &&
-    new Set(value.map((n) => n.id)).size === value.length
+    uniqueIds(value)
   );
 }
+const validGroups = (g: unknown): g is Group[] =>
+  Array.isArray(g) &&
+  g.length <= 2000 &&
+  g.every(
+    (x) => x && typeof x.id === "string" && typeof x.name === "string" && x.name.length <= 200,
+  ) &&
+  uniqueIds(g);
+const validClip = (c: Clip) =>
+  c &&
+  typeof c.id === "string" &&
+  ["text", "image"].includes(c.type) &&
+  typeof c.data === "string" &&
+  c.data.length <= MAX_DATA_LENGTH &&
+  (c.type !== "image" || imageData(c.data)) &&
+  typeof c.title === "string" &&
+  typeof c.ocr === "string" &&
+  typeof c.favorite === "boolean" &&
+  typeof c.snippet === "boolean" &&
+  typeof c.folderId === "string" &&
+  typeof c.sessionId === "string" &&
+  Number.isFinite(c.createdAt) &&
+  Number.isFinite(c.updatedAt) &&
+  Array.isArray(c.tags) &&
+  c.tags.every((t) => typeof t === "string" && t.length <= 100);
+
 export function validateWorkspace(value: unknown): Workspace {
   const w = value as Workspace;
-  const groups = (g: unknown): g is Group[] =>
-    Array.isArray(g) &&
-    g.length <= 2000 &&
-    g.every(
-      (x) =>
-        x &&
-        typeof x.id === "string" &&
-        typeof x.name === "string" &&
-        x.name.length <= 200,
-    ) &&
-    new Set(g.map((x) => x.id)).size === g.length;
+  const s = w?.settings;
   if (
     !w ||
     w.version !== 2 ||
     !validNotes(w.notes) ||
-    !groups(w.folders) ||
-    !groups(w.sessions) ||
+    !validGroups(w.folders) ||
+    !validGroups(w.sessions) ||
     !Array.isArray(w.clips) ||
     w.clips.length > 10000 ||
-    !w.clips.every(
-      (c) =>
-        c &&
-        typeof c.id === "string" &&
-        ["text", "image"].includes(c.type) &&
-        typeof c.data === "string" &&
-        c.data.length <= MAX_DATA_LENGTH &&
-        (c.type !== "image" || imageData(c.data)) &&
-        typeof c.title === "string" &&
-        typeof c.ocr === "string" &&
-        typeof c.favorite === "boolean" &&
-        typeof c.snippet === "boolean" &&
-        typeof c.folderId === "string" &&
-        typeof c.sessionId === "string" &&
-        Number.isFinite(c.createdAt) &&
-        Number.isFinite(c.updatedAt) &&
-        Array.isArray(c.tags) &&
-        c.tags.every((t) => typeof t === "string" && t.length <= 100),
-    ) ||
-    new Set(w.clips.map((c) => c.id)).size !== w.clips.length ||
+    !w.clips.every(validClip) ||
+    !uniqueIds(w.clips) ||
     !w.notes.some((n) => n.id === w.activeNoteId) ||
-    !w.settings ||
-    typeof w.settings.capture !== "boolean" ||
-    !["light", "dark"].includes(w.settings.theme) ||
-    !Number.isInteger(w.settings.historyLimit) ||
-    w.settings.historyLimit < 20 ||
-    w.settings.historyLimit > 2000
-  ) {
+    !s ||
+    typeof s.capture !== "boolean" ||
+    !["light", "dark"].includes(s.theme) ||
+    !Number.isInteger(s.historyLimit) ||
+    s.historyLimit < 20 ||
+    s.historyLimit > 2000
+  )
     throw new Error(
       "This file is not a valid SnapNote workspace. Your current data has not been changed.",
     );
-  }
   return w;
 }
-export function protectedClip(c: Clip) {
-  return c.favorite || c.snippet || Boolean(c.folderId || c.sessionId);
+
+export const protectedClip = (c: Clip) =>
+  c.favorite || c.snippet || Boolean(c.folderId || c.sessionId);
+
+/** Drop the oldest unorganized clips beyond the history count/size limits. */
+export function pruneClips(clips: Clip[], limit: number) {
+  let count = 0;
+  let bytes = 0;
+  return clips.filter((c) => {
+    if (protectedClip(c)) return true;
+    count += 1;
+    bytes += c.data.length * 2;
+    return count <= limit && bytes <= MAX_HISTORY_BYTES;
+  });
 }
+
 export function addClip(w: Workspace, payload: ClipboardPayload): Workspace {
   if (
     !payload.data ||
@@ -124,27 +179,17 @@ export function addClip(w: Workspace, payload: ClipboardPayload): Workspace {
   )
     return w;
   const now = Date.now();
-  const existing = w.clips.find(
-    (c) => c.type === payload.type && c.data === payload.data,
-  );
+  const existing = w.clips.find((c) => c.type === payload.type && c.data === payload.data);
   if (existing)
     return {
       ...w,
-      clips: [
-        { ...existing, updatedAt: now },
-        ...w.clips.filter((c) => c.id !== existing.id),
-      ],
+      clips: [{ ...existing, updatedAt: now }, ...w.clips.filter((c) => c.id !== existing.id)],
     };
+  const firstLine = payload.data.split("\n").find((s) => s.trim());
   const clip: Clip = {
     ...payload,
     id: id(),
-    title:
-      payload.type === "text"
-        ? payload.data
-            .split("\n")
-            .find((s) => s.trim())
-            ?.slice(0, 100) || "Text clip"
-        : "Image clip",
+    title: payload.type === "text" ? firstLine?.slice(0, 100) || "Text clip" : "Image clip",
     tags: [],
     favorite: false,
     createdAt: now,
@@ -154,18 +199,15 @@ export function addClip(w: Workspace, payload: ClipboardPayload): Workspace {
     ocr: "",
     snippet: false,
   };
-  let count = 0;
-  let bytes = 0;
-  const clips = [clip, ...w.clips].filter((c) => {
-    if (protectedClip(c)) return true;
-    count += 1;
-    bytes += c.data.length * 2;
-    return count <= w.settings.historyLimit && bytes <= 80_000_000;
-  });
-  return { ...w, clips };
+  return {
+    ...w,
+    clips: pruneClips([clip, ...w.clips], w.settings.historyLimit),
+  };
 }
+
 export function searchClips(clips: Clip[], query: string) {
   const words = query.toLocaleLowerCase().trim().split(/\s+/).filter(Boolean);
+  if (!words.length) return clips;
   return clips.filter((c) => {
     const text = [c.title, c.type === "text" ? c.data : "", c.ocr, ...c.tags]
       .join(" ")
@@ -173,13 +215,20 @@ export function searchClips(clips: Clip[], query: string) {
     return words.every((word) => text.includes(word));
   });
 }
-export function mergeWorkspace(
-  current: Workspace,
-  incoming: Workspace,
-): Workspace {
+
+export function inView(c: Clip, view: View) {
+  if (view === "favorites") return c.favorite;
+  if (view === "text" || view === "image") return c.type === view;
+  if (view === "snippets") return c.snippet;
+  if (view.startsWith("folder:")) return c.folderId === view.slice(7);
+  if (view.startsWith("session:")) return c.sessionId === view.slice(8);
+  return true;
+}
+
+export function mergeWorkspace(current: Workspace, incoming: Workspace): Workspace {
   const groups = (a: Group[], b: Group[]) => {
-    const merged = [...a],
-      mapping = new Map<string, string>();
+    const merged = [...a];
+    const mapping = new Map<string, string>();
     for (const group of b) {
       const match = merged.find((g) => g.name === group.name);
       const next = match ?? {
@@ -191,35 +240,28 @@ export function mergeWorkspace(
     }
     return { merged, mapping };
   };
-  const folders = groups(current.folders, incoming.folders),
-    sessions = groups(current.sessions, incoming.sessions);
+  const folders = groups(current.folders, incoming.folders);
+  const sessions = groups(current.sessions, incoming.sessions);
   // Imports never overwrite notes. Give a conflicting incoming note a fresh identity.
   const notes = [...current.notes];
-  for (const note of incoming.notes) {
-    if (
-      !notes.some((n) => n.title === note.title && n.content === note.content)
-    )
+  for (const note of incoming.notes)
+    if (!notes.some((n) => n.title === note.title && n.content === note.content))
       notes.push({ ...note, id: id() });
-  }
   const clips = [...current.clips];
   for (const clip of incoming.clips) {
-    const existing = clips.find(
-      (c) => c.type === clip.type && c.data === clip.data,
-    );
-    if (existing) {
-      const index = clips.findIndex((c) => c.id === existing.id);
+    const index = clips.findIndex((c) => c.type === clip.type && c.data === clip.data);
+    const mine = clips[index];
+    if (mine)
       clips[index] = {
-        ...clips[index],
-        favorite: clips[index].favorite || clip.favorite,
-        snippet: clips[index].snippet || clip.snippet,
-        tags: [...new Set([...clips[index].tags, ...clip.tags])],
-        folderId:
-          clips[index].folderId || folders.mapping.get(clip.folderId) || "",
-        sessionId:
-          clips[index].sessionId || sessions.mapping.get(clip.sessionId) || "",
-        ocr: clips[index].ocr || clip.ocr,
+        ...mine,
+        favorite: mine.favorite || clip.favorite,
+        snippet: mine.snippet || clip.snippet,
+        tags: [...new Set([...mine.tags, ...clip.tags])],
+        folderId: mine.folderId || folders.mapping.get(clip.folderId) || "",
+        sessionId: mine.sessionId || sessions.mapping.get(clip.sessionId) || "",
+        ocr: mine.ocr || clip.ocr,
       };
-    } else
+    else
       clips.push({
         ...clip,
         id: id(),
@@ -227,15 +269,14 @@ export function mergeWorkspace(
         sessionId: sessions.mapping.get(clip.sessionId) ?? "",
       });
   }
-  const merged = {
-    ...current,
-    notes,
-    clips,
-    folders: folders.merged,
-    sessions: sessions.merged,
-  };
   try {
-    return validateWorkspace(merged);
+    return validateWorkspace({
+      ...current,
+      notes,
+      clips,
+      folders: folders.merged,
+      sessions: sessions.merged,
+    });
   } catch {
     throw new Error(
       "This import would exceed the workspace capacity. Export a backup and remove unused items before importing. Your current data has not been changed.",

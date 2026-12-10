@@ -6,8 +6,7 @@ export const encode = (bytes: Uint8Array) => {
     result += String.fromCharCode(...bytes.subarray(i, i + 8192));
   return btoa(result);
 };
-export const decode = (text: string) =>
-  Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
+export const decode = (text: string) => Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
 export async function keyFor(password: string, salt: Uint8Array) {
   const material = await crypto.subtle.importKey(
     "raw",
@@ -33,10 +32,7 @@ export async function encryptRecord(value: unknown, key: CryptoKey) {
   );
   return { iv: encode(iv), data: encode(new Uint8Array(result)) };
 }
-export async function decryptRecord(
-  value: { iv: string; data: string },
-  key: CryptoKey,
-) {
+export async function decryptRecord(value: { iv: string; data: string }, key: CryptoKey) {
   const result = await crypto.subtle.decrypt(
     { name: "AES-GCM", iv: decode(value.iv) },
     key,
@@ -46,8 +42,7 @@ export async function decryptRecord(
 }
 export async function createBackup(workspace: Workspace, password: string) {
   if (!password) return JSON.stringify(workspace, null, 2);
-  if (password.length < 10)
-    throw new Error("Use at least 10 characters for the backup password.");
+  if (password.length < 10) throw new Error("Use at least 10 characters for the backup password.");
   const salt = crypto.getRandomValues(new Uint8Array(16));
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const ciphertext = await crypto.subtle.encrypt(
@@ -62,12 +57,8 @@ export async function createBackup(workspace: Workspace, password: string) {
     data: encode(new Uint8Array(ciphertext)),
   });
 }
-export async function readBackup(
-  text: string,
-  password: string,
-): Promise<Workspace> {
-  if (text.length > 200_000_000)
-    throw new Error("Backup is too large (maximum 200 MB).");
+export async function readBackup(text: string, password: string): Promise<Workspace> {
+  if (text.length > 200_000_000) throw new Error("Backup is too large (maximum 200 MB).");
   let parsed;
   try {
     parsed = JSON.parse(text);
@@ -75,15 +66,12 @@ export async function readBackup(
     throw new Error("This file is not valid JSON.");
   }
   if (parsed?.format === "snapnote-encrypted-v1") {
-    if (
-      ![parsed.salt, parsed.iv, parsed.data].every((x) => typeof x === "string")
-    )
+    if (![parsed.salt, parsed.iv, parsed.data].every((x) => typeof x === "string"))
       throw new Error("Invalid encrypted backup.");
     try {
       const salt = decode(parsed.salt),
         iv = decode(parsed.iv);
-      if (salt.length !== 16 || iv.length !== 12)
-        throw new Error("Invalid encryption parameters.");
+      if (salt.length !== 16 || iv.length !== 12) throw new Error("Invalid encryption parameters.");
       const plaintext = await crypto.subtle.decrypt(
         { name: "AES-GCM", iv },
         await keyFor(password, salt),
@@ -91,9 +79,7 @@ export async function readBackup(
       );
       parsed = JSON.parse(new TextDecoder().decode(plaintext));
     } catch {
-      throw new Error(
-        "Unable to unlock this backup. Check the password and file.",
-      );
+      throw new Error("Unable to unlock this backup. Check the password and file.");
     }
   }
   return validateWorkspace(parsed);

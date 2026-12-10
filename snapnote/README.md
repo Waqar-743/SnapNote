@@ -1,6 +1,6 @@
 # SnapNote desktop development
 
-See the [project README](../README.md) for capabilities, data compatibility, privacy behavior, and the architecture audit.
+See the [project README](../README.md) for capabilities and privacy behavior, and [docs/ARCHITECTURE.md](../docs/ARCHITECTURE.md) for how the code is organized.
 
 All commands below run from this directory.
 
@@ -23,7 +23,7 @@ On Linux, build an embedded-assets debug binary and run the real native suite in
 
 ```bash
 cargo build --manifest-path src-tauri/Cargo.toml --features tauri/custom-protocol
-xvfb-run -a dbus-run-session -- python3 scripts/native-smoke.py
+xvfb-run -a -s "-screen 0 1600x1000x24" dbus-run-session -- python3 scripts/native-smoke.py
 ```
 
 The suite needs `tauri-driver`, WebKitWebDriver, Xvfb, xauth, xclip, xdotool, and Tesseract. Install the driver with `cargo install tauri-driver --locked`. It uses a temporary Linux profile and virtual clipboard. Windows CI uses `scripts/tauri.test.conf.json` to create the separate application identifier `come.codespace.snapnote.tests`; the normal application identifier is unchanged.
