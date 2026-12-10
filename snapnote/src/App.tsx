@@ -639,6 +639,14 @@ function DesktopWorkspace() {
       setChecked((c) => c.filter((x) => !doomed.has(x)));
       setNotice(one ? (image ? "Image clip deleted." : "Clip deleted.") : `Deleted ${n} clips.`);
     },
+    addToNote: (clip) => {
+      // Reuses the capture hand-off: the note editor inserts it once mounted.
+      setCapture({ nonce: id(), payload: { type: clip.type, data: clip.data } });
+      setView("notes");
+      setSelectedId(null);
+      const note = workspace?.notes.find((n) => n.id === workspace.activeNoteId);
+      setNotice(`Added to “${note?.title ?? "note"}”.`);
+    },
     groupInSession: (ids) => void createGroup("sessions", ids),
     editImage: setEditingImage,
     pinImage: (clip) =>

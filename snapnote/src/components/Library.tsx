@@ -11,6 +11,7 @@ import {
   Layers,
   Link2,
   List,
+  NotebookPen,
   Pencil,
   Pin,
   ScanText,
@@ -37,6 +38,7 @@ const dateFormat = new Intl.DateTimeFormat(undefined, {
 export type LibraryActions = {
   copyClip: (clip: Clip) => void;
   pasteClip: (clip: Clip) => void;
+  addToNote: (clip: Clip) => void;
   copyText: (text: string) => void;
   patchClip: (clipId: string, patch: Partial<Clip>) => void;
   removeClips: (ids: string[]) => void;
@@ -415,6 +417,10 @@ function DetailPane({
           <ClipboardPaste size={15} /> Paste into app
         </button>
       </div>
+      <button type="button" className="text-button" onClick={() => actions.addToNote(clip)}>
+        <NotebookPen size={14} /> Add to “
+        {workspace.notes.find((n) => n.id === workspace.activeNoteId)?.title}”
+      </button>
       {clip.type === "image" && (
         <div className="image-action-grid">
           <button
