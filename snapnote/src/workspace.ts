@@ -1,5 +1,5 @@
 export type ClipboardPayload = { type: "text" | "image"; data: string };
-export type Note = { id: string; title: string; content: string };
+export type Note = { id: string; title: string; content: string; updatedAt?: number };
 export type Group = { id: string; name: string };
 export type Clip = ClipboardPayload & {
   id: string;
@@ -14,6 +14,8 @@ export type Clip = ClipboardPayload & {
   snippet: boolean;
   /** Short word that expands into this snippet in any app (Ctrl+Alt+E). */
   abbreviation?: string;
+  /** Last edit of title, text, tags or organization (for sync). */
+  editedAt?: number;
 };
 export type Settings = {
   capture: boolean;
@@ -27,6 +29,14 @@ export type Settings = {
   lockWithScreen: boolean;
   /** Tesseract languages used for OCR, e.g. ["eng", "urd"]. */
   ocrLanguages: string[];
+  /** Shared passphrase that encrypts sync between this user's devices. */
+  syncSecret: string;
+  /** Accept sync from other devices on the local network. */
+  syncHost: boolean;
+  /** Address of the device to sync with, e.g. "192.168.1.20". */
+  syncPeer: string;
+  /** Sync with syncPeer every few minutes. */
+  syncAuto: boolean;
 };
 export type Workspace = {
   version: 2;
@@ -36,6 +46,8 @@ export type Workspace = {
   folders: Group[];
   sessions: Group[];
   settings: Settings;
+  /** When each deleted clip, note or group was removed, so sync can drop it too. */
+  removed: Record<string, number>;
 };
 export type View =
   | "all"
@@ -58,9 +70,14 @@ export const DEFAULT_SETTINGS: Settings = {
   autoLockMinutes: 0,
   lockWithScreen: false,
   ocrLanguages: ["eng"],
+  syncSecret: "",
+  syncHost: false,
+  syncPeer: "",
+  syncAuto: false,
 };
 export const MAX_DATA_LENGTH = 12_000_000;
 const MAX_HISTORY_BYTES = 80_000_000;
+const MAX_REMOVED = 20_000;
 const TEMPLATE = /\{\{\s*([^{}]+?)\s*\}\}/g;
 export const ABBREVIATION = /^[\p{L}\p{N}_-]{0,32}$/u;
 
@@ -122,6 +139,7 @@ export function freshWorkspace(): Workspace {
     folders: [],
     sessions: [],
     settings: { ...DEFAULT_SETTINGS },
+    removed: {},
   };
 }
 
@@ -138,7 +156,8 @@ export function validNotes(value: unknown): value is Note[] {
         typeof n.id === "string" &&
         typeof n.title === "string" &&
         typeof n.content === "string" &&
-        n.content.length <= MAX_DATA_LENGTH,
+        n.content.length <= MAX_DATA_LENGTH &&
+        (n.updatedAt === undefined || Number.isFinite(n.updatedAt)),
     ) &&
     uniqueIds(value)
   );
@@ -168,12 +187,14 @@ const validClip = (c: Clip) =>
   Array.isArray(c.tags) &&
   c.tags.every((t) => typeof t === "string" && t.length <= 100) &&
   (c.abbreviation === undefined ||
-    (typeof c.abbreviation === "string" && ABBREVIATION.test(c.abbreviation)));
+    (typeof c.abbreviation === "string" && ABBREVIATION.test(c.abbreviation))) &&
+  (c.editedAt === undefined || Number.isFinite(c.editedAt));
 
 export function validateWorkspace(value: unknown): Workspace {
   const w = value as Workspace;
   // Settings added in later versions fall back to their defaults.
   const s = w?.settings && { ...DEFAULT_SETTINGS, ...w.settings };
+  const removed = w?.removed ?? {};
   if (
     !w ||
     w.version !== 2 ||
@@ -197,12 +218,23 @@ export function validateWorkspace(value: unknown): Workspace {
     !Array.isArray(s.ocrLanguages) ||
     !s.ocrLanguages.length ||
     s.ocrLanguages.length > 10 ||
-    !s.ocrLanguages.every((l) => typeof l === "string" && /^\w{1,20}$/.test(l))
+    !s.ocrLanguages.every((l) => typeof l === "string" && /^\w{1,20}$/.test(l)) ||
+    typeof s.syncSecret !== "string" ||
+    (s.syncSecret.length > 0 && s.syncSecret.length < 10) ||
+    s.syncSecret.length > 200 ||
+    typeof s.syncHost !== "boolean" ||
+    typeof s.syncPeer !== "string" ||
+    s.syncPeer.length > 200 ||
+    typeof s.syncAuto !== "boolean" ||
+    typeof removed !== "object" ||
+    Array.isArray(removed) ||
+    Object.keys(removed).length > MAX_REMOVED ||
+    !Object.values(removed).every(Number.isFinite)
   )
     throw new Error(
       "This file is not a valid SnapNote workspace. Your current data has not been changed.",
     );
-  return { ...w, settings: s };
+  return { ...w, settings: s, removed };
 }
 
 export const protectedClip = (c: Clip) =>
@@ -336,6 +368,85 @@ export function mergeWorkspace(current: Workspace, incoming: Workspace): Workspa
   } catch {
     throw new Error(
       "This import would exceed the workspace capacity. Export a backup and remove unused items before importing. Your current data has not been changed.",
+    );
+  }
+}
+
+/** Record deletions so other devices drop the same items when they sync. */
+export function forget(removed: Record<string, number>, ids: Iterable<string>, now = Date.now()) {
+  const next = { ...removed };
+  for (const key of ids) next[key] = now;
+  const keys = Object.keys(next);
+  if (keys.length <= MAX_REMOVED / 2) return next;
+  // Keep the newest markers; very old deletions are assumed to have synced.
+  keys.sort((a, b) => next[b] - next[a]);
+  return Object.fromEntries(keys.slice(0, MAX_REMOVED / 2).map((k) => [k, next[k]]));
+}
+
+const stamp = (x: { updatedAt?: number; editedAt?: number }) =>
+  Math.max(x.updatedAt ?? 0, x.editedAt ?? 0);
+
+/**
+ * Combine this device's workspace with another device's: the newest version
+ * of each item wins, deletions win over older versions, identical clips
+ * collapse into one, and this device keeps its own settings and open note.
+ */
+export function syncMerge(local: Workspace, remote: Workspace): Workspace {
+  const removed = { ...local.removed };
+  for (const [key, at] of Object.entries(remote.removed))
+    removed[key] = Math.max(removed[key] ?? 0, at);
+  const alive = (x: { id: string; updatedAt?: number; editedAt?: number }) =>
+    !(x.id in removed && removed[x.id] >= stamp(x));
+  const union = <T extends { id: string; updatedAt?: number; editedAt?: number }>(
+    mine: T[],
+    theirs: T[],
+  ) => {
+    const byId = new Map(mine.map((x) => [x.id, x]));
+    for (const x of theirs) {
+      const current = byId.get(x.id);
+      if (!current || stamp(x) > stamp(current)) byId.set(x.id, x);
+    }
+    return [...byId.values()].filter(alive);
+  };
+  const folders = union(local.folders, remote.folders);
+  const sessions = union(local.sessions, remote.sessions);
+  const byContent = new Map<string, Clip>();
+  for (const clip of union(local.clips, remote.clips)) {
+    const key = `${clip.type}\u0000${clip.data}`;
+    const other = byContent.get(key);
+    if (!other) {
+      byContent.set(key, clip);
+      continue;
+    }
+    const newer =
+      stamp(clip) > stamp(other) || (stamp(clip) === stamp(other) && clip.id > other.id);
+    const [keep, drop] = newer ? [clip, other] : [other, clip];
+    byContent.set(key, keep);
+    removed[drop.id] = Math.max(removed[drop.id] ?? 0, stamp(drop));
+  }
+  const folderIds = new Set(folders.map((g) => g.id));
+  const sessionIds = new Set(sessions.map((g) => g.id));
+  const clips = [...byContent.values()]
+    .map((c) => (!c.folderId || folderIds.has(c.folderId) ? c : { ...c, folderId: "" }))
+    .map((c) => (!c.sessionId || sessionIds.has(c.sessionId) ? c : { ...c, sessionId: "" }))
+    .sort((a, b) => b.updatedAt - a.updatedAt);
+  const notes = union(local.notes, remote.notes);
+  if (!notes.length) notes.push(...local.notes);
+  try {
+    return validateWorkspace({
+      ...local,
+      clips: pruneClips(clips, local.settings.historyLimit),
+      notes,
+      folders,
+      sessions,
+      removed: forget(removed, []),
+      activeNoteId: notes.some((n) => n.id === local.activeNoteId)
+        ? local.activeNoteId
+        : notes[0].id,
+    });
+  } catch {
+    throw new Error(
+      "Sync would exceed this workspace's capacity. Remove unused items and try again. Nothing was changed.",
     );
   }
 }

@@ -3,6 +3,7 @@
 
 mod native;
 mod ocr;
+mod sync;
 
 use std::{
     collections::{hash_map::DefaultHasher, HashMap},
@@ -641,7 +642,11 @@ fn print_note(window: tauri::WebviewWindow) -> Result<(), String> {
     window.print().map_err(|e| e.to_string())
 }
 
-async fn save_download(app: tauri::AppHandle, file: String, data: String) -> Result<String, String> {
+async fn save_download(
+    app: tauri::AppHandle,
+    file: String,
+    data: String,
+) -> Result<String, String> {
     if data.len() > 200_000_000 {
         return Err("Export exceeds 200 MB.".into());
     }
@@ -680,6 +685,33 @@ async fn extract_text_from_image(
 }
 
 #[tauri::command]
+fn sync_listen(app: tauri::AppHandle, enabled: bool) -> Result<Option<String>, String> {
+    sync::listen(&app, enabled)
+}
+
+#[tauri::command]
+fn sync_take(app: tauri::AppHandle, id: u64) -> Result<String, String> {
+    sync::take(&app, id)
+}
+
+#[tauri::command]
+fn sync_reply(app: tauri::AppHandle, id: u64, payload: String) {
+    sync::reply(&app, id, payload)
+}
+
+#[tauri::command]
+async fn sync_exchange(address: String, payload: String) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || sync::exchange(&address, &payload))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+fn sync_address() -> Option<String> {
+    sync::local_address()
+}
+
+#[tauri::command]
 async fn ocr_languages(app: tauri::AppHandle) -> Result<Vec<String>, String> {
     tauri::async_runtime::spawn_blocking(move || ocr::languages(&app))
         .await
@@ -699,6 +731,7 @@ fn main() {
     let quick_handler_shortcut = quick_access_shortcut.clone();
 
     tauri::Builder::default()
+        .manage(sync::SyncState::default())
         .manage(WorkspaceState {
             quick_access: AtomicBool::new(true),
             ..WorkspaceState::default()
@@ -872,6 +905,11 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             extract_text_from_image,
             ocr_languages,
+            sync_listen,
+            sync_take,
+            sync_reply,
+            sync_exchange,
+            sync_address,
             configure_capture,
             native_status,
             read_clipboard,

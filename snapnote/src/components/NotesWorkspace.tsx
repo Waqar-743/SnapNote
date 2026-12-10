@@ -46,7 +46,14 @@ import {
   X,
   type LucideIcon,
 } from "lucide-react";
-import { id, plainText, type ClipboardPayload, type Note, type Workspace } from "../workspace";
+import {
+  forget,
+  id,
+  plainText,
+  type ClipboardPayload,
+  type Note,
+  type Workspace,
+} from "../workspace";
 import type { AlertOptions, ConfirmOptions } from "./AppDialog";
 import { recognizeText } from "../ocr";
 import { errorText, IconButton } from "./ui";
@@ -365,10 +372,10 @@ export default function NotesWorkspace({
   const patch = (noteId: string, change: Partial<Note>) =>
     mutate((w) => ({
       ...w,
-      notes: w.notes.map((n) => (n.id === noteId ? { ...n, ...change } : n)),
+      notes: w.notes.map((n) => (n.id === noteId ? { ...n, ...change, updatedAt: Date.now() } : n)),
     }));
   const add = () => {
-    const note = { id: id(), title: "Untitled", content: "" };
+    const note = { id: id(), title: "Untitled", content: "", updatedAt: Date.now() };
     mutate((w) => ({ ...w, notes: [...w.notes, note] }));
     onSelect(note.id);
   };
@@ -392,6 +399,7 @@ export default function NotesWorkspace({
       return {
         ...w,
         notes: rest,
+        removed: forget(w.removed, [note.id]),
         activeNoteId: stillActive ? w.activeNoteId : rest[0].id,
       };
     });

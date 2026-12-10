@@ -5,9 +5,11 @@ import {
   expireClips,
   fillTemplate,
   findSnippet,
+  forget,
   freshWorkspace,
   mergeWorkspace,
   searchClips,
+  syncMerge,
   validateWorkspace,
 } from "../src/workspace.ts";
 import { createBackup, readBackup } from "../src/backup.ts";
@@ -168,4 +170,48 @@ test("snippet abbreviations match whole typed words and validate their character
   assert.ok(validateWorkspace(w));
   w.clips[1] = { ...w.clips[1], abbreviation: "has space" };
   assert.throws(() => validateWorkspace(w));
+});
+test("sync merge keeps the newest edits, honors deletions, and converges", () => {
+  const base = addClip(addClip(freshWorkspace(), { type: "text", data: "shared" }), {
+    type: "text",
+    data: "doomed",
+  });
+  const shared = base.clips.find((c) => c.data === "shared")!;
+  const doomed = base.clips.find((c) => c.data === "doomed")!;
+  // Device A renames the shared clip and deletes another; device B adds a note.
+  const a = {
+    ...base,
+    clips: [{ ...shared, title: "Renamed on A", editedAt: shared.updatedAt + 10 }],
+    removed: forget(base.removed, [doomed.id], doomed.updatedAt + 5),
+  };
+  const b = addClip(
+    {
+      ...base,
+      notes: [...base.notes, { id: "n2", title: "From B", content: "<p>hi</p>", updatedAt: 1 }],
+    },
+    { type: "text", data: "new on B" },
+  );
+  const onA = syncMerge(a, b);
+  const onB = syncMerge(b, onA);
+  for (const w of [onA, onB]) {
+    assert.deepEqual(w.clips.map((c) => c.data).sort(), ["new on B", "shared"]);
+    assert.equal(w.clips.find((c) => c.data === "shared")!.title, "Renamed on A");
+    assert.ok(w.notes.some((n) => n.title === "From B"));
+    assert.ok(doomed.id in w.removed);
+  }
+  // The same text captured separately on both devices collapses into one clip.
+  const twin = addClip(freshWorkspace(), { type: "text", data: "shared" });
+  const merged = syncMerge(onA, twin);
+  assert.equal(merged.clips.filter((c) => c.data === "shared").length, 1);
+  assert.deepEqual(
+    syncMerge(twin, merged)
+      .clips.map((c) => c.data)
+      .sort(),
+    ["new on B", "shared"],
+  );
+  // Each device keeps its own settings.
+  assert.equal(
+    syncMerge({ ...a, settings: { ...a.settings, theme: "dark" } }, b).settings.theme,
+    "dark",
+  );
 });

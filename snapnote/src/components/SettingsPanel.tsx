@@ -1,6 +1,16 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { invoke, isTauri } from "@tauri-apps/api/core";
-import { Download, ExternalLink, Lock, ShieldCheck, Trash2, Upload, X } from "lucide-react";
+import {
+  Download,
+  ExternalLink,
+  Lock,
+  RefreshCw,
+  ShieldCheck,
+  Trash2,
+  Upload,
+  X,
+} from "lucide-react";
+import type { SyncStatus } from "../sync";
 import { version } from "../../package.json";
 import { createBackup, readBackup } from "../backup";
 import { download, enableWorkspaceEncryption, encryptedWorkspace } from "../storage";
@@ -8,6 +18,7 @@ import {
   AUTO_LOCK_MINUTES,
   expireClips,
   EXPIRY_DAYS,
+  forget,
   mergeWorkspace,
   protectedClip,
   pruneClips,
@@ -49,6 +60,7 @@ type Props = {
   setFloating: (enabled: boolean) => void;
   onLock: () => void;
   onCleared: () => void;
+  sync: { status: SyncStatus; syncNow: () => Promise<void> };
 };
 
 export default function SettingsPanel(props: Props) {
@@ -57,6 +69,12 @@ export default function SettingsPanel(props: Props) {
   const [busy, setBusy] = useState(false);
   const [vault, setVault] = useState({ password: "", confirmation: "" });
   const [backupPassword, setBackupPassword] = useState("");
+  const [passphrase, setPassphrase] = useState(settings.syncSecret);
+  const { status: syncStatus, syncNow } = props.sync;
+  const savePassphrase = (value: string) => {
+    setPassphrase(value);
+    if (!value || (value.length >= 10 && value.length <= 200)) setSetting("syncSecret", value);
+  };
   const importRef = useRef<HTMLInputElement>(null);
   const [ocrInstalled, setOcrInstalled] = useState<string[] | string>([]);
   useEffect(() => {
@@ -169,7 +187,14 @@ export default function SettingsPanel(props: Props) {
       icon: "delete",
     });
     if (!ok) return;
-    mutate((w) => ({ ...w, clips: w.clips.filter(protectedClip) }));
+    mutate((w) => ({
+      ...w,
+      clips: w.clips.filter(protectedClip),
+      removed: forget(
+        w.removed,
+        w.clips.filter((c) => !protectedClip(c)).map((c) => c.id),
+      ),
+    }));
     props.onCleared();
     notify("Recent history cleared.");
   };
@@ -293,7 +318,7 @@ export default function SettingsPanel(props: Props) {
                 <p className="privacy-note">
                   <ShieldCheck size={16} />
                   <span>
-                    Data stays in this app’s local profile. No sync, no telemetry.{" "}
+                    Data stays in this app’s local profile. No cloud, no telemetry.{" "}
                     {encryptedWorkspace
                       ? "Your workspace is password encrypted on disk."
                       : "Turn on encryption to protect notes and clips at rest."}
@@ -438,6 +463,89 @@ export default function SettingsPanel(props: Props) {
                     if (file) void importBackup(file);
                   }}
                 />
+              </section>
+              <section className="settings-card" aria-label="Sync between your devices">
+                <h3>Sync between your devices</h3>
+                <p className="muted">
+                  Over your own network—no cloud, no account. Everything sent is encrypted with
+                  AES-256 using a passphrase you enter on each device.
+                </p>
+                <label className="field-label">
+                  Sync passphrase
+                  <input
+                    type="password"
+                    autoComplete="new-password"
+                    aria-label="Sync passphrase"
+                    placeholder="The same 10+ characters on every device"
+                    value={passphrase}
+                    onChange={(e) => savePassphrase(e.target.value)}
+                  />
+                  {passphrase.length > 0 && passphrase.length < 10 && (
+                    <small className="inline-error">Use at least 10 characters.</small>
+                  )}
+                </label>
+                <label className="setting-row">
+                  <span>
+                    <strong>Let my other devices sync with this one</strong>
+                    <small>
+                      {settings.syncHost && syncStatus.address
+                        ? `On the other device, enter ${syncStatus.address}`
+                        : "Windows may ask you to allow SnapNote on private networks."}
+                    </small>
+                  </span>
+                  <input
+                    type="checkbox"
+                    className="switch"
+                    aria-label="Allow sync with this device"
+                    disabled={!native || !settings.syncSecret}
+                    checked={settings.syncHost}
+                    onChange={(e) => setSetting("syncHost", e.target.checked)}
+                  />
+                </label>
+                <div className="field-row sync-row">
+                  <label className="field-label">
+                    Other device’s address
+                    <input
+                      aria-label="Other device address"
+                      placeholder="e.g. 192.168.1.20"
+                      value={settings.syncPeer}
+                      maxLength={200}
+                      onChange={(e) => setSetting("syncPeer", e.target.value.trim())}
+                    />
+                  </label>
+                  <button
+                    type="button"
+                    className="button"
+                    disabled={!native || syncStatus.busy || !settings.syncSecret}
+                    onClick={() => void syncNow()}
+                  >
+                    <RefreshCw size={15} className={syncStatus.busy ? "spin" : ""} />
+                    {syncStatus.busy ? "Syncing…" : "Sync now"}
+                  </button>
+                </div>
+                <label className="setting-row">
+                  <span>
+                    <strong>Sync automatically</strong>
+                    <small>Every 5 minutes while SnapNote is running.</small>
+                  </span>
+                  <input
+                    type="checkbox"
+                    className="switch"
+                    aria-label="Sync automatically"
+                    disabled={!native || !settings.syncPeer || !settings.syncSecret}
+                    checked={settings.syncAuto}
+                    onChange={(e) => setSetting("syncAuto", e.target.checked)}
+                  />
+                </label>
+                {(syncStatus.error || syncStatus.last) && (
+                  <p
+                    className={syncStatus.error ? "inline-error" : "muted"}
+                    role="status"
+                    aria-label="Sync status"
+                  >
+                    {syncStatus.error || syncStatus.last}
+                  </p>
+                )}
               </section>
               <section className="settings-card">
                 <h3>Text recognition (OCR)</h3>

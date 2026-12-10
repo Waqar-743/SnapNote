@@ -47,6 +47,7 @@ import {
   expireClips,
   fillTemplate,
   findSnippet,
+  forget,
   id,
   inView,
   searchClips,
@@ -68,6 +69,7 @@ import {
 } from "./storage";
 import { useAppDialog } from "./components/AppDialog";
 import { recognizeText, setOcrLanguages } from "./ocr";
+import { useSync } from "./sync";
 import { ResizeHandles, useWindowChrome, WindowControls } from "./components/WindowChrome";
 import Library, { type LibraryActions } from "./components/Library";
 import SettingsPanel from "./components/SettingsPanel";
@@ -213,6 +215,7 @@ function DesktopWorkspace() {
     (fn: (w: Workspace) => Workspace) => setWorkspace((w) => (w ? fn(w) : w)),
     [],
   );
+  const sync = useSync(workspace, latest, mutate);
   const add = useCallback(
     (payload: ClipboardPayload) => mutate((w) => addClip(w, payload)),
     [mutate],
@@ -616,7 +619,7 @@ function DesktopWorkspace() {
     patchClip: (clipId, patch) =>
       mutate((w) => ({
         ...w,
-        clips: w.clips.map((c) => (c.id === clipId ? { ...c, ...patch } : c)),
+        clips: w.clips.map((c) => (c.id === clipId ? { ...c, ...patch, editedAt: Date.now() } : c)),
       })),
     removeClips: async (ids) => {
       const one = ids.length === 1 ? workspace?.clips.find((c) => c.id === ids[0]) : undefined;
@@ -638,6 +641,7 @@ function DesktopWorkspace() {
       mutate((w) => ({
         ...w,
         clips: w.clips.filter((c) => !doomed.has(c.id)),
+        removed: forget(w.removed, doomed),
       }));
       setSelectedId((s) => (s && doomed.has(s) ? null : s));
       setChecked((c) => c.filter((x) => !doomed.has(x)));
@@ -808,7 +812,10 @@ function DesktopWorkspace() {
       mutate((w) => ({
         ...w,
         [collectionType]: w[collectionType].filter((g) => g.id !== collection.id),
-        clips: w.clips.map((c) => (c[field] === collection.id ? { ...c, [field]: "" } : c)),
+        removed: forget(w.removed, [collection.id]),
+        clips: w.clips.map((c) =>
+          c[field] === collection.id ? { ...c, [field]: "", editedAt: Date.now() } : c,
+        ),
       }));
       return navigate("all");
     }
@@ -1088,6 +1095,7 @@ function DesktopWorkspace() {
           floating={floating}
           setFloating={(enabled) => void setFloating(enabled)}
           onLock={() => void lockNow()}
+          sync={sync}
           onCleared={() => {
             setChecked([]);
             setSelectedId(null);

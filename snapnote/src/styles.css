@@ -1036,6 +1036,20 @@ h1 {
   grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
   gap: 4px 12px;
 }
+.sync-row {
+  align-items: flex-end;
+}
+.sync-row > .button {
+  flex: none;
+}
+.spin {
+  animation: spin 1s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
 .copy-row {
   display: grid;
   grid-template-columns: 1fr auto;
