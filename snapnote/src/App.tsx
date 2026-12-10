@@ -43,8 +43,10 @@ import {
 } from "lucide-react";
 import {
   addClip,
+  builtinValues,
   expireClips,
   fillTemplate,
+  findSnippet,
   id,
   inView,
   searchClips,
@@ -356,6 +358,7 @@ function DesktopWorkspace() {
   );
   const quickHandler = useRef(toggleQuick);
   quickHandler.current = toggleQuick;
+  const expandHandler = useRef((_word: string, _clipboard?: string) => {});
 
   useEffect(() => {
     if (!native) return;
@@ -370,6 +373,9 @@ function DesktopWorkspace() {
         setView("notes");
       }),
       listen("quick-access", () => void quickHandler.current(true)),
+      listen<{ word: string; clipboard: string | null }>("expand-request", ({ payload }) =>
+        expandHandler.current(payload.word, payload.clipboard ?? undefined),
+      ),
       listen("screen-locked", () => {
         if (encryptedWorkspace && latest.current?.settings.lockWithScreen) lockRef.current();
       }),
@@ -524,24 +530,47 @@ function DesktopWorkspace() {
   lockRef.current = () => void lockNow();
 
   /** A clip's data with any snippet {{variables}} filled in, or null if cancelled. */
-  const fillClip = async (clip: Clip) => {
+  const fillClip = async (clip: Clip, clipboard?: string) => {
+    if (!clip.snippet || clip.type !== "text") return clip.data;
+    const text = fillTemplate(clip.data, builtinValues(clipboard));
     const values: Record<string, string> = {};
-    if (clip.snippet && clip.type === "text")
-      for (const variable of templateVariables(clip.data)) {
-        const value = await dialog.prompt({
-          title: "Fill template variable",
-          description: `Enter a value for {{${variable}}} before copying.`,
-          label: variable,
-          placeholder: `Value for ${variable}`,
-          confirmLabel: "Continue",
-          maxLength: 5000,
-          icon: "edit",
-        });
-        if (value === null) return null;
-        values[variable] = value;
-      }
-    return fillTemplate(clip.data, values);
+    for (const variable of templateVariables(text)) {
+      const value = await dialog.prompt({
+        title: "Fill template variable",
+        description: `Enter a value for {{${variable}}} before copying.`,
+        label: variable,
+        placeholder: `Value for ${variable}`,
+        confirmLabel: "Continue",
+        maxLength: 5000,
+        icon: "edit",
+      });
+      if (value === null) return null;
+      values[variable] = value;
+    }
+    return fillTemplate(text, values);
   };
+  /** Ctrl+Alt+E in another app: answer with the snippet for the typed word. */
+  expandHandler.current = (word, clipboard) =>
+    void run(async () => {
+      const w = latest.current;
+      const clip = w && !locking.current ? findSnippet(w.clips, word) : undefined;
+      if (!clip) {
+        await invoke("finish_expansion", { reply: "none" });
+        if (w) setError(`No snippet has the abbreviation “${word.trim().slice(0, 40)}”.`);
+        return;
+      }
+      const text = fillTemplate(clip.data, builtinValues(clipboard));
+      if (!templateVariables(text).length) {
+        await invoke("finish_expansion", { reply: { text } });
+        return;
+      }
+      // Custom blanks need answers: keep the word selected, ask, then paste over it.
+      await invoke("finish_expansion", { reply: "keep" });
+      await invoke("reveal_window");
+      const data = await fillClip({ ...clip, data: text });
+      if (data !== null)
+        await invoke("paste_to_app", { payload: { type: "text", data }, hide: true });
+    });
 
   const actions: LibraryActions = {
     copyText: (data) => void run(() => copyPayload({ type: "text", data })),

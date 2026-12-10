@@ -12,7 +12,7 @@ use std::{
     process::Command,
     sync::{
         atomic::{AtomicBool, Ordering},
-        Mutex,
+        mpsc, Mutex,
     },
     time::Duration,
 };
@@ -21,9 +21,9 @@ use base64::{engine::general_purpose::STANDARD, Engine};
 use image::{DynamicImage, ImageBuffer, ImageFormat, Rgba};
 use rusty_tesseract::{image_to_string, Args, Image};
 use serde::{Deserialize, Serialize};
-use tauri::{Emitter, Manager, WebviewUrl, WebviewWindowBuilder};
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::TrayIconBuilder;
+use tauri::{Emitter, Manager, WebviewUrl, WebviewWindowBuilder};
 use tauri_plugin_clipboard_manager::ClipboardExt;
 use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
 
@@ -42,6 +42,27 @@ struct WorkspaceState {
     pinned: Mutex<HashMap<String, String>>,
     /// The app that had focus before SnapNote was summoned.
     previous: Mutex<Option<isize>>,
+    /// An abbreviation expansion is in progress; history capture waits.
+    expanding: AtomicBool,
+    expansion_reply: Mutex<Option<mpsc::Sender<Expansion>>>,
+}
+
+/// The workspace's answer to an `expand-request`.
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+enum Expansion {
+    /// Replace the selected abbreviation with this text.
+    Text(String),
+    /// Leave the abbreviation selected; the workspace will paste over it.
+    Keep,
+    /// No snippet matched: deselect and leave the text as typed.
+    None,
+}
+
+#[derive(Clone, Serialize)]
+struct ExpandRequest {
+    word: String,
+    clipboard: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -307,6 +328,109 @@ async fn paste_to_app(
     .map_err(|e| e.to_string())?
 }
 
+/// Ctrl+Alt+E: replace the word before the cursor with the matching snippet,
+/// then restore whatever was on the clipboard.
+fn expand_abbreviation(app: &tauri::AppHandle) -> Result<(), String> {
+    let state = app.state::<WorkspaceState>();
+    if state.expanding.swap(true, Ordering::SeqCst) {
+        return Ok(());
+    }
+    *state
+        .previous
+        .lock()
+        .map_err(|_| "Window state unavailable")? = native::foreground();
+    let saved = {
+        let _guard = state
+            .clipboard_lock
+            .lock()
+            .map_err(|_| "Clipboard is busy")?;
+        capture_clipboard_payload(app, None)
+            .ok()
+            .flatten()
+            .map(|(_, p)| p)
+    };
+    let result = (|| {
+        native::wait_for_modifiers();
+        let _ = app.clipboard().clear();
+        native::send(native::Keys::SelectWordLeft)?;
+        std::thread::sleep(Duration::from_millis(60));
+        native::send(native::Keys::Copy)?;
+        let mut word = String::new();
+        for _ in 0..25 {
+            std::thread::sleep(Duration::from_millis(20));
+            word = app.clipboard().read_text().unwrap_or_default();
+            if !word.is_empty() {
+                break;
+            }
+        }
+        if word.trim().is_empty() || word.len() > 64 {
+            native::send(native::Keys::Right)?;
+            return Err("Type a snippet abbreviation just before pressing Ctrl+Alt+E.".into());
+        }
+        let (sender, receiver) = mpsc::channel();
+        *state
+            .expansion_reply
+            .lock()
+            .map_err(|_| "Expansion unavailable")? = Some(sender);
+        let clipboard = match &saved {
+            Some(p) if p.payload_type == "text" => Some(p.data.clone()),
+            _ => None,
+        };
+        app.emit("expand-request", ExpandRequest { word, clipboard })
+            .map_err(|e| e.to_string())?;
+        match receiver.recv_timeout(Duration::from_secs(3)) {
+            Ok(Expansion::Text(text)) => {
+                write_payload(
+                    app,
+                    ClipboardCaptured {
+                        payload_type: "text".into(),
+                        data: text,
+                    },
+                )?;
+                native::send(native::Keys::Paste)?;
+                // Let the target app read the clipboard before it is restored.
+                std::thread::sleep(Duration::from_millis(300));
+            }
+            Ok(Expansion::Keep) => {}
+            Ok(Expansion::None) | Err(_) => native::send(native::Keys::Right)?,
+        }
+        Ok(())
+    })();
+    match saved {
+        Some(payload) => {
+            let _ = write_payload(app, payload);
+        }
+        None => {
+            let _ = app.clipboard().clear();
+        }
+    }
+    state.expanding.store(false, Ordering::SeqCst);
+    result
+}
+
+#[tauri::command]
+fn finish_expansion(app: tauri::AppHandle, reply: Expansion) {
+    let sender = app
+        .state::<WorkspaceState>()
+        .expansion_reply
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .take();
+    if let Some(sender) = sender {
+        let _ = sender.send(reply);
+    }
+}
+
+/// Bring the workspace forward without changing which app it pastes back into.
+#[tauri::command]
+fn reveal_window(app: tauri::AppHandle) {
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.unminimize();
+        let _ = window.show();
+        let _ = window.set_focus();
+    }
+}
+
 /// Ctrl+Alt+V: strip formatting from the clipboard and paste it.
 fn paste_plain_text(app: &tauri::AppHandle) -> Result<(), String> {
     let text = app
@@ -539,6 +663,8 @@ fn main() {
     let quick_access_shortcut = Shortcut::new(Some(Modifiers::ALT), Code::KeyX);
     let plain_paste_shortcut = Shortcut::new(Some(PRIMARY | Modifiers::ALT), Code::KeyV);
     let plain_handler_shortcut = plain_paste_shortcut.clone();
+    let expand_shortcut = Shortcut::new(Some(PRIMARY | Modifiers::ALT), Code::KeyE);
+    let expand_handler_shortcut = expand_shortcut.clone();
     let capture_handler_shortcut = capture_shortcut.clone();
     let show_handler_shortcut = show_app_shortcut.clone();
     let quick_handler_shortcut = quick_access_shortcut.clone();
@@ -580,6 +706,16 @@ fn main() {
                         return;
                     }
 
+                    if *triggered_shortcut == expand_handler_shortcut {
+                        let handle = app.clone();
+                        std::thread::spawn(move || {
+                            if let Err(error) = expand_abbreviation(&handle) {
+                                let _ = handle.emit("clipboard-warning", error);
+                            }
+                        });
+                        return;
+                    }
+
                     if *triggered_shortcut == plain_handler_shortcut {
                         let handle = app.clone();
                         std::thread::spawn(move || {
@@ -604,14 +740,23 @@ fn main() {
                 ("Show app", show_app_shortcut),
                 ("Quick access", quick_access_shortcut),
                 ("Paste as plain text", plain_paste_shortcut),
+                ("Expand snippet", expand_shortcut),
             ] {
                 if let Err(error) = app.global_shortcut().register(shortcut) {
-                    warn(app.handle(), format!("{name} shortcut unavailable: {error}"));
+                    warn(
+                        app.handle(),
+                        format!("{name} shortcut unavailable: {error}"),
+                    );
                 }
             }
             // A resident tray keeps Alt+X alive after the window is closed.
-            let quick_item =
-                MenuItem::with_id(app, "quick", "Open quick access (Alt+X)", true, None::<&str>)?;
+            let quick_item = MenuItem::with_id(
+                app,
+                "quick",
+                "Open quick access (Alt+X)",
+                true,
+                None::<&str>,
+            )?;
             let show_item = MenuItem::with_id(app, "show", "Show SnapNote", true, None::<&str>)?;
             let quit_item = MenuItem::with_id(app, "quit", "Quit SnapNote", true, None::<&str>)?;
             let tray_menu = Menu::with_items(app, &[&quick_item, &show_item, &quit_item])?;
@@ -662,7 +807,7 @@ fn main() {
             std::thread::spawn(move || loop {
                 std::thread::sleep(Duration::from_millis(900));
                 let state = handle.state::<WorkspaceState>();
-                if !state.capture.load(Ordering::SeqCst) {
+                if !state.capture.load(Ordering::SeqCst) || state.expanding.load(Ordering::SeqCst) {
                     continue;
                 }
                 // Windows is the primary target: avoid rereading/hashing an unchanged bitmap.
@@ -702,6 +847,8 @@ fn main() {
             read_clipboard,
             write_clipboard,
             paste_to_app,
+            finish_expansion,
+            reveal_window,
             set_floating,
             set_quick_access,
             pin_image,

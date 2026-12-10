@@ -1024,6 +1024,13 @@ h1 {
 .quick-hint kbd {
   font-size: 10.5px;
 }
+.clip-bottom .abbr {
+  padding: 0 5px;
+  border-radius: 4px;
+  background: var(--sunken);
+  color: var(--clay);
+  font-size: 11px;
+}
 .copy-row {
   display: grid;
   grid-template-columns: 1fr auto;

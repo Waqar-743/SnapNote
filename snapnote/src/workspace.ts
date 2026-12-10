@@ -12,6 +12,8 @@ export type Clip = ClipboardPayload & {
   sessionId: string;
   ocr: string;
   snippet: boolean;
+  /** Short word that expands into this snippet in any app (Ctrl+Alt+E). */
+  abbreviation?: string;
 };
 export type Settings = {
   capture: boolean;
@@ -57,6 +59,7 @@ export const DEFAULT_SETTINGS: Settings = {
 export const MAX_DATA_LENGTH = 12_000_000;
 const MAX_HISTORY_BYTES = 80_000_000;
 const TEMPLATE = /\{\{\s*([^{}]+?)\s*\}\}/g;
+export const ABBREVIATION = /^[\p{L}\p{N}_-]{0,32}$/u;
 
 export const imageData = (value: string) =>
   /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=\r\n]+$/.test(value);
@@ -88,6 +91,23 @@ export const templateVariables = (text: string) => [
 ];
 export const fillTemplate = (text: string, values: Record<string, string>) =>
   text.replace(TEMPLATE, (match, key: string) => values[key.trim()] ?? match);
+
+/** Values for the built-in {{date}}, {{time}} and {{clipboard}} variables. */
+export const builtinValues = (clipboard?: string, now = new Date()) => ({
+  date: now.toLocaleDateString(),
+  time: now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+  ...(clipboard === undefined ? {} : { clipboard }),
+});
+
+/** The text snippet whose abbreviation matches a typed word (ignoring case). */
+export function findSnippet(clips: Clip[], word: string) {
+  const key = word.trim().toLocaleLowerCase();
+  return key
+    ? clips.find(
+        (c) => c.snippet && c.type === "text" && c.abbreviation?.toLocaleLowerCase() === key,
+      )
+    : undefined;
+}
 
 export function freshWorkspace(): Workspace {
   const note = { id: id(), title: "Untitled", content: "" };
@@ -143,7 +163,9 @@ const validClip = (c: Clip) =>
   Number.isFinite(c.createdAt) &&
   Number.isFinite(c.updatedAt) &&
   Array.isArray(c.tags) &&
-  c.tags.every((t) => typeof t === "string" && t.length <= 100);
+  c.tags.every((t) => typeof t === "string" && t.length <= 100) &&
+  (c.abbreviation === undefined ||
+    (typeof c.abbreviation === "string" && ABBREVIATION.test(c.abbreviation)));
 
 export function validateWorkspace(value: unknown): Workspace {
   const w = value as Workspace;

@@ -24,6 +24,7 @@ export const SHORTCUTS = [
   ["Ctrl + Alt + C", "Capture into the active note"],
   ["Ctrl + Alt + O", "Show SnapNote"],
   ["Ctrl + Alt + V", "Paste clipboard as plain text"],
+  ["Ctrl + Alt + E", "Expand the snippet abbreviation before the cursor"],
   ["Ctrl + K", "Search clips or notes"],
   ["Ctrl + B / I / U", "Format note text"],
   ["Ctrl + Shift + X", "Strikethrough"],

@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import {
   addClip,
   expireClips,
+  fillTemplate,
+  findSnippet,
   freshWorkspace,
   mergeWorkspace,
   searchClips,
@@ -153,4 +155,17 @@ test("expiry drops only old unprotected clips; older workspaces gain default set
   assert.equal(upgraded.settings.expireDays, 0);
   assert.equal(upgraded.settings.lockWithScreen, false);
   assert.throws(() => validateWorkspace({ ...w, settings: { ...w.settings, expireDays: 3 } }));
+});
+test("snippet abbreviations match whole typed words and validate their characters", () => {
+  let w = addClip(freshWorkspace(), { type: "text", data: "Best,\n{{name}} — {{date}}" });
+  w.clips[0] = { ...w.clips[0], snippet: true, abbreviation: "sig" };
+  w = addClip(w, { type: "text", data: "not a snippet" });
+  w.clips[0] = { ...w.clips[0], abbreviation: "plain" };
+  assert.equal(findSnippet(w.clips, " SIG\n")?.data, "Best,\n{{name}} — {{date}}");
+  assert.equal(findSnippet(w.clips, "plain"), undefined);
+  assert.equal(findSnippet(w.clips, ""), undefined);
+  assert.equal(fillTemplate("{{date}} {{name}}", { date: "today" }), "today {{name}}");
+  assert.ok(validateWorkspace(w));
+  w.clips[1] = { ...w.clips[1], abbreviation: "has space" };
+  assert.throws(() => validateWorkspace(w));
 });

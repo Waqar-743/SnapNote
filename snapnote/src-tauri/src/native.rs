@@ -16,6 +16,11 @@ pub fn screen_locked() -> bool {
 #[derive(Clone, Copy)]
 pub enum Keys {
     Paste,
+    Copy,
+    /// Extend the selection to the start of the previous word.
+    SelectWordLeft,
+    /// Collapse a selection to its end.
+    Right,
 }
 
 /// The window that has keyboard focus, to return to after SnapNote hides.
@@ -43,16 +48,17 @@ pub fn send(keys: Keys) -> Result<(), String> {
 mod imp {
     use super::Keys;
     use std::{thread, time::Duration};
-    use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
-        GetAsyncKeyState, SendInput, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT, KEYEVENTF_KEYUP,
-        VK_CONTROL, VK_LWIN, VK_MENU, VK_RWIN, VK_SHIFT,
-    };
-    use windows_sys::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, SetForegroundWindow};
     use windows_sys::Win32::System::StationsAndDesktops::{
         CloseDesktop, OpenDesktopW, SwitchDesktop, DESKTOP_SWITCHDESKTOP,
     };
     use windows_sys::Win32::System::SystemInformation::GetTickCount;
+    use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
+        GetAsyncKeyState, SendInput, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT,
+        KEYEVENTF_EXTENDEDKEY, KEYEVENTF_KEYUP, VK_CONTROL, VK_LEFT, VK_LWIN, VK_MENU, VK_RIGHT,
+        VK_RWIN, VK_SHIFT,
+    };
     use windows_sys::Win32::UI::Input::KeyboardAndMouse::{GetLastInputInfo, LASTINPUTINFO};
+    use windows_sys::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, SetForegroundWindow};
 
     pub fn idle_seconds() -> Option<u64> {
         let mut info = LASTINPUTINFO {
@@ -107,13 +113,19 @@ mod imp {
     }
 
     fn key(vk: u16, up: bool) -> INPUT {
+        // Arrow keys are extended keys; without the flag they act as numpad keys.
+        let extended = if vk == VK_LEFT || vk == VK_RIGHT {
+            KEYEVENTF_EXTENDEDKEY
+        } else {
+            0
+        };
         INPUT {
             r#type: INPUT_KEYBOARD,
             Anonymous: INPUT_0 {
                 ki: KEYBDINPUT {
                     wVk: vk,
                     wScan: 0,
-                    dwFlags: if up { KEYEVENTF_KEYUP } else { 0 },
+                    dwFlags: extended | if up { KEYEVENTF_KEYUP } else { 0 },
                     time: 0,
                     dwExtraInfo: 0,
                 },
@@ -124,6 +136,9 @@ mod imp {
     pub fn send(keys: Keys) -> Result<(), String> {
         let (modifiers, main): (&[u16], u16) = match keys {
             Keys::Paste => (&[VK_CONTROL], b'V'.into()),
+            Keys::Copy => (&[VK_CONTROL], b'C'.into()),
+            Keys::SelectWordLeft => (&[VK_CONTROL, VK_SHIFT], VK_LEFT),
+            Keys::Right => (&[], VK_RIGHT),
         };
         let mut inputs: Vec<INPUT> = modifiers.iter().map(|m| key(*m, false)).collect();
         inputs.push(key(main, false));
@@ -186,12 +201,18 @@ mod imp {
         if cfg!(target_os = "macos") {
             let script = match keys {
                 Keys::Paste => "keystroke \"v\" using command down",
+                Keys::Copy => "keystroke \"c\" using command down",
+                Keys::SelectWordLeft => "key code 123 using {option down, shift down}",
+                Keys::Right => "key code 124",
             };
             let script = format!("tell application \"System Events\" to {script}");
             return run("osascript", &["-e", &script]).map(|_| ());
         }
         let chord = match keys {
             Keys::Paste => "ctrl+v",
+            Keys::Copy => "ctrl+c",
+            Keys::SelectWordLeft => "ctrl+shift+Left",
+            Keys::Right => "Right",
         };
         run("xdotool", &["key", "--clearmodifiers", chord]).map(|_| ())
     }

@@ -20,7 +20,7 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import { clipKind, parseTags, type Clip, type Workspace } from "../workspace";
+import { ABBREVIATION, clipKind, parseTags, type Clip, type Workspace } from "../workspace";
 import { IconButton } from "./ui";
 
 const KIND_ICONS = {
@@ -332,6 +332,11 @@ function ClipCard({
       </footer>
       <div className="clip-bottom">
         <span>{dateFormat.format(clip.updatedAt)}</span>
+        {clip.snippet && clip.abbreviation && (
+          <code className="abbr" title="Abbreviation: type it, then press Ctrl+Alt+E">
+            {clip.abbreviation}
+          </code>
+        )}
         <span>
           {clip.tags
             .slice(0, 2)
@@ -471,6 +476,24 @@ function DetailPane({
             onChange={(e) => patch({ snippet: e.target.checked })}
           />
           Save as reusable snippet <small>Use {"{{name}}"} for blanks</small>
+        </label>
+      )}
+      {clip.snippet && clip.type === "text" && (
+        <label className="field-label">
+          Abbreviation
+          <input
+            value={clip.abbreviation ?? ""}
+            placeholder="e.g. sig"
+            maxLength={32}
+            onChange={(e) => {
+              const value = e.target.value.replace(/\s/g, "");
+              if (ABBREVIATION.test(value)) patch({ abbreviation: value });
+            }}
+          />
+          <small>
+            Type it in any app, then press <kbd>Ctrl Alt E</kbd> to expand. {"{{date}}"},{" "}
+            {"{{time}}"} and {"{{clipboard}}"} fill in automatically.
+          </small>
         </label>
       )}
       <button
