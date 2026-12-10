@@ -16,7 +16,11 @@ const MISSING: &str = "OCR engine not available. Reinstall SnapNote, or install 
 static NEXT_FILE: AtomicU32 = AtomicU32::new(0);
 
 fn command(app: &tauri::AppHandle) -> Command {
-    let exe = if cfg!(windows) { "tesseract.exe" } else { "tesseract" };
+    let exe = if cfg!(windows) {
+        "tesseract.exe"
+    } else {
+        "tesseract"
+    };
     let bundled = app
         .path()
         .resource_dir()
