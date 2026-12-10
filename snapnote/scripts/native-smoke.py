@@ -5,17 +5,21 @@ Requires tauri-driver, WebKitWebDriver, xclip, xdotool, Tesseract and a built ap
 Linux uses a temporary profile and virtual clipboard. Windows runs only in CI with the separate test application identifier.
 """
 import base64
+import hashlib
 import http.client
 import json
 import os
 from pathlib import Path
 import shutil
 import signal
+import socket
+import struct
 import subprocess
 import tempfile
 import time
 import urllib.error
 import urllib.request
+import uuid
 
 WINDOWS = os.name == 'nt'
 if WINDOWS and os.environ.get('SNAPNOTE_WINDOWS_CI') != '1':
@@ -190,6 +194,94 @@ def wait_window_count(expected, timeout=10):
             return handles
         time.sleep(.1)
     raise AssertionError(f'Expected {expected} native windows, observed {len(handles)}')
+
+TARGET = None
+TARGET_TEXT = PROFILE / 'target.txt'
+TARGET_TITLE = 'SnapNote paste target'
+
+def start_target():
+    """A plain text box in another app: pastes and expansions land here."""
+    global TARGET
+    TARGET_TEXT.write_text('')
+    if WINDOWS:
+        out = str(TARGET_TEXT).replace("'", "''")
+        script = ('Add-Type -AssemblyName System.Windows.Forms; $f=New-Object Windows.Forms.Form; '
+                  f"$f.Text='{TARGET_TITLE}'; $t=New-Object Windows.Forms.TextBox; $t.Multiline=$true; "
+                  "$t.Dock='Fill'; $f.Controls.Add($t); "
+                  f"$t.Add_TextChanged({{ [IO.File]::WriteAllText('{out}', $t.Text) }}); "
+                  '$f.Add_Shown({ $f.Activate(); $t.Focus() }); [Windows.Forms.Application]::Run($f)')
+        encoded = base64.b64encode(script.encode('utf-16le')).decode()
+        TARGET = subprocess.Popen(['powershell.exe', '-NoProfile', '-STA', '-EncodedCommand', encoded])
+    else:
+        script = ('import sys, gi\ngi.require_version("Gtk", "3.0")\nfrom gi.repository import Gtk\n'
+                  f'w = Gtk.Window(title="{TARGET_TITLE}"); w.set_default_size(480, 200)\n'
+                  't = Gtk.TextView(); w.add(t); b = t.get_buffer()\n'
+                  'b.connect("changed", lambda b: open(sys.argv[1], "w").write(b.get_text(b.get_start_iter(), b.get_end_iter(), True)))\n'
+                  'w.connect("destroy", Gtk.main_quit); w.show_all(); t.grab_focus(); Gtk.main()\n')
+        TARGET = subprocess.Popen([shutil.which('python3.12') or 'python3', '-c', script, str(TARGET_TEXT)], env=ENV)
+    end = time.monotonic() + 20
+    while not target_window() and time.monotonic() < end:
+        time.sleep(.2)
+    assert target_window(), 'The paste target window did not open'
+
+def target_window():
+    if WINDOWS:
+        return powershell(f"$p=Get-Process | Where-Object MainWindowTitle -eq '{TARGET_TITLE}'; if ($p) {{ 'yes' }}").strip()
+    found = subprocess.run(['xdotool', 'search', '--name', TARGET_TITLE], capture_output=True, text=True).stdout.split()
+    return found[0] if found else None
+
+def focus_target():
+    if WINDOWS:
+        powershell(f"(New-Object -ComObject WScript.Shell).AppActivate('{TARGET_TITLE}') | Out-Null")
+    else:
+        subprocess.run(['xdotool', 'windowfocus', '--sync', target_window()], check=True)
+    time.sleep(.4)
+
+def wait_target(expected, timeout=10):
+    end = time.monotonic() + timeout
+    while time.monotonic() < end:
+        if TARGET_TEXT.read_text(errors='replace').replace('\r\n', '\n').endswith(expected):
+            return
+        time.sleep(.15)
+    raise AssertionError(f'The other app received {TARGET_TEXT.read_text(errors="replace")!r}, expected …{expected!r}')
+
+def stop_target():
+    global TARGET
+    if TARGET and TARGET.poll() is None:
+        TARGET.terminate()
+        TARGET.wait(timeout=10)
+    TARGET = None
+
+def seal_for_sync(workspace, password):
+    """Encrypt like SnapNote's backup format (PBKDF2-SHA256 + AES-256-GCM)."""
+    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+    salt, iv = os.urandom(16), os.urandom(12)
+    key = hashlib.pbkdf2_hmac('sha256', password.encode(), salt, 310000, 32)
+    data = AESGCM(key).encrypt(iv, json.dumps(workspace).encode(), None)
+    encode = lambda b: base64.b64encode(b).decode()
+    return json.dumps({'format': 'snapnote-encrypted-v1', 'salt': encode(salt), 'iv': encode(iv), 'data': encode(data)})
+
+def open_from_sync(text, password):
+    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+    message = json.loads(text)
+    if 'error' in message:
+        return message
+    key = hashlib.pbkdf2_hmac('sha256', password.encode(), base64.b64decode(message['salt']), 310000, 32)
+    return json.loads(AESGCM(key).decrypt(base64.b64decode(message['iv']), base64.b64decode(message['data']), None))
+
+def sync_exchange(payload):
+    """Act as a second SnapNote device on the network."""
+    with socket.create_connection(('127.0.0.1', 47321), timeout=60) as connection:
+        body = payload.encode()
+        connection.sendall(b'SNAPSYN1' + struct.pack('>Q', len(body)) + body)
+        header = b''
+        while len(header) < 16:
+            header += connection.recv(16 - len(header))
+        assert header[:8] == b'SNAPSYN1'
+        length, data = struct.unpack('>Q', header[8:])[0], b''
+        while len(data) < length:
+            data += connection.recv(min(1 << 20, length - len(data)))
+        return data.decode()
 
 def record(name):
     RESULTS.append(name)
@@ -615,6 +707,124 @@ try:
     assert js('return document.querySelectorAll(".clip-card").length') == 5
     click('[aria-label="Dismiss error"]')
     record('Malformed backup reports a recoverable error and preserves the current workspace')
+
+    # ── 1.8 features ──────────────────────────────────────────────────
+    js('document.querySelector(".rail-button[aria-label=Clipboard]").click();')
+    def capture_text(text):
+        count = js('return document.querySelectorAll(".clip-card").length')
+        clipboard(text)
+        click('.heading-actions .button.primary')
+        wait('return document.querySelectorAll(".clip-card").length', count + 1)
+
+    code = 'function add(a, b) {\n  return a + b;\n}'
+    capture_text(code)
+    wait('return Boolean(document.querySelector(".clip-card pre.hljs .hljs-keyword"))')
+    record('Code clips are syntax highlighted')
+
+    capture_text('keyboard choice alpha')
+    capture_text('keyboard choice beta')
+    hotkey('alt+x', '%x')
+    wait('return document.querySelector(".workspace-shell").classList.contains("quick-mode")')
+    fill('[aria-label="Search clips"]', 'keyboard choice')
+    wait('return document.querySelector(".clip-card.cursor .clip-preview").textContent', 'keyboard choice beta')
+    assert js('return document.querySelectorAll(".clip-card .clip-number").length') == 2
+    hotkey('Down', '{DOWN}')
+    wait('return document.querySelector(".clip-card.cursor .clip-preview").textContent', 'keyboard choice alpha')
+    hotkey('shift+Return', '+{ENTER}')
+    wait_clipboard('keyboard choice alpha')
+    record('Quick access is keyboard driven: highlighted match, arrows, numbered clips, Shift+Enter copies')
+
+    start_target()
+    try:
+        # Hide SnapNote, work in the other app, then summon quick access there.
+        hotkey('Escape', '{ESC}')
+        hotkey('Escape', '{ESC}')
+        focus_target()
+        type_text('Start: ')
+        wait_target('Start: ')
+        hotkey('alt+x', '%x')
+        wait('return document.querySelector(".workspace-shell").classList.contains("quick-mode")')
+        time.sleep(.4)
+        fill('[aria-label="Search clips"]', 'choice alpha')
+        hotkey('Return', '{ENTER}')
+        wait_target('Start: keyboard choice alpha')
+        record('Enter in quick access pastes the clip into the app that was in use')
+
+        clipboard('plain text pasted with Ctrl+Alt+V')
+        focus_target()
+        hotkey('ctrl+alt+v', '^%v')
+        wait_target('plain text pasted with Ctrl+Alt+V')
+        record('Ctrl+Alt+V pastes the clipboard as plain text into the current app')
+
+        show = lambda: hotkey('ctrl+alt+o', '^%o')
+        show()
+        time.sleep(.6)
+        if js('return document.querySelector(".workspace-shell").classList.contains("quick-mode")'):
+            js('Array.from(document.querySelectorAll("button")).find(b=>b.textContent.includes("Open workspace")).click();')
+        fill('[aria-label="Search clips"]', '')
+        wait('return document.querySelectorAll(".clip-card").length > 1')
+        time.sleep(.4)
+        capture_text('Kind regards, the SnapNote tester')
+        click('.clip-card .clip-preview')
+        click('.detail-pane .check-label input')
+        fill('[placeholder="e.g. sig"]', 'sig')
+        click('[aria-label="Close details"]')
+        wait('return Array.from(document.querySelectorAll(".clip-card .abbr")).some(e=>e.textContent==="sig")')
+        clipboard('kept on the clipboard')
+        focus_target()
+        type_text(' sig')
+        wait_target(' sig')
+        hotkey('ctrl+alt+e', '^%e')
+        wait_target(' Kind regards, the SnapNote tester')
+        wait_clipboard('kept on the clipboard')
+        record('Ctrl+Alt+E expands a snippet abbreviation in another app and restores the clipboard')
+    finally:
+        stop_target()
+    show()
+    time.sleep(.6)
+
+    js('document.querySelector(".rail-button[aria-label=Notes]").click();')
+    wait('return Boolean(document.querySelector(".tiptap-editor"))')
+    click('[aria-label="Export as Markdown"]')
+    wait('return Array.from(document.querySelectorAll(".notice-banner span")).some(e=>e.textContent.startsWith("Note exported: "))')
+    exported = Path(js('return Array.from(document.querySelectorAll(".notice-banner span")).find(e=>e.textContent.startsWith("Note exported: ")).textContent.slice(15)'))
+    markdown = exported.read_text()
+    assert markdown.startswith('# ') and exported.suffix == '.md', markdown[:200]
+    record('Notes export to Markdown files')
+
+    js('Array.from(document.querySelectorAll(".sidebar .nav-item")).find(b=>b.textContent.includes("Settings")).click();')
+    wait('return Array.from(document.querySelectorAll("[aria-label=\'OCR languages\'] label")).some(l=>l.textContent.includes("English"))')
+    print('OCR languages:', ', '.join(invoke('ocr_languages')), flush=True)
+    record('Settings lists the installed OCR languages by name')
+
+    try:
+        import cryptography  # noqa: F401  (the test peer needs AES-GCM)
+    except ImportError:
+        print('SKIP: LAN sync check needs the Python cryptography package', flush=True)
+    else:
+        secret = 'sync passphrase 12345'
+        fill('[aria-label="Sync passphrase"]', secret)
+        click('[aria-label="Allow sync with this device"]')
+        wait('return document.querySelector("[aria-label=\'Sync between your devices\']").textContent.includes("On the other device, enter")')
+        now = int(time.time() * 1000)
+        peer = {'version': 2, 'activeNoteId': 'peer-note', 'folders': [], 'sessions': [], 'removed': {},
+                'settings': {'capture': False, 'historyLimit': 200, 'theme': 'light'},
+                'notes': [{'id': 'peer-note', 'title': 'Note from the other device', 'content': '<p>Hello</p>', 'updatedAt': now}],
+                'clips': [{'id': str(uuid.uuid4()), 'type': 'text', 'data': 'Sent from another device', 'title': 'Sent from another device',
+                           'tags': ['synced'], 'favorite': False, 'createdAt': now, 'updatedAt': now, 'folderId': '',
+                           'sessionId': '', 'ocr': '', 'snippet': False}]}
+        refused = open_from_sync(sync_exchange(seal_for_sync(peer, 'a different passphrase')), secret)
+        assert 'passphrase' in refused.get('error', ''), refused
+        merged = open_from_sync(sync_exchange(seal_for_sync(peer, secret)), secret)
+        texts = [c['data'] for c in merged['clips']]
+        assert 'Sent from another device' in texts and 'keyboard choice alpha' in texts, texts
+        assert any(n['title'] == 'Note from the other device' for n in merged['notes'])
+        click('[aria-label="Close dialog"]')
+        js('document.querySelector(".rail-button[aria-label=Clipboard]").click();')
+        wait('return Array.from(document.querySelectorAll(".clip-card .clip-preview")).some(e=>e.textContent.includes("Sent from another device"))')
+        record('LAN sync merges an encrypted workspace from another device both ways and rejects a wrong passphrase')
+    if js('return Boolean(document.querySelector(".modal"))'):
+        click('[aria-label="Close dialog"]')
 
     if os.environ.get('SNAPNOTE_PRODUCT_SHOTS') == '1':
         # Deliberate demonstration data, created through the real clipboard/UI in
