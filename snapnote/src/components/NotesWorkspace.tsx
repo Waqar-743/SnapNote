@@ -20,6 +20,7 @@ import {
   Code,
   CodeXml,
   Copy,
+  FileDown,
   Heading1,
   Heading2,
   Heading3,
@@ -31,6 +32,7 @@ import {
   Minus,
   Pencil,
   Plus,
+  Printer,
   Quote,
   Redo2,
   ScanSearch,
@@ -189,9 +191,18 @@ type EditorProps = {
   onCaptureConsumed: () => void;
   onClip: (payload: ClipboardPayload) => void;
   onAlert: (options: AlertOptions) => Promise<void>;
+  onExport: (note: Note, format: "markdown" | "pdf") => void;
 };
 
-function NoteEditor({ note, onChange, capture, onCaptureConsumed, onClip, onAlert }: EditorProps) {
+function NoteEditor({
+  note,
+  onChange,
+  capture,
+  onCaptureConsumed,
+  onClip,
+  onAlert,
+  onExport,
+}: EditorProps) {
   const consumed = useRef<string | null>(null);
   const editor = useEditor({
     extensions: extensions(),
@@ -307,8 +318,19 @@ function NoteEditor({ note, onChange, capture, onCaptureConsumed, onClip, onAler
         >
           <Copy size={14} /> Save as clip
         </button>
+        <IconButton
+          label="Export as Markdown"
+          icon={FileDown}
+          onClick={() => onExport(note, "markdown")}
+        />
+        <IconButton
+          label="Print or save as PDF"
+          icon={Printer}
+          onClick={() => onExport(note, "pdf")}
+        />
       </div>
       <div className="note-paper">
+        <h1 className="print-title">{note.title}</h1>
         <EditorContent editor={editor} />
       </div>
     </div>

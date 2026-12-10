@@ -605,17 +605,51 @@ fn finish_close(app: tauri::AppHandle) -> Result<(), String> {
 
 #[tauri::command]
 async fn export_backup(app: tauri::AppHandle, data: String) -> Result<String, String> {
+    let stamp = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_err(|e| e.to_string())?
+        .as_nanos();
+    save_download(app, format!("SnapNote-backup-{stamp}.json"), data).await
+}
+
+/// Save an exported note (Markdown) to Downloads under a safe, unique name.
+#[tauri::command]
+async fn export_file(app: tauri::AppHandle, name: String, data: String) -> Result<String, String> {
+    let stem: String = name
+        .chars()
+        .filter(|c| c.is_alphanumeric() || matches!(c, ' ' | '-' | '_'))
+        .take(60)
+        .collect();
+    let stem = match stem.trim() {
+        "" => "SnapNote note",
+        trimmed => trimmed,
+    }
+    .to_string();
+    let directory = app.path().download_dir().map_err(|e| e.to_string())?;
+    let file = (1..1000)
+        .map(|n| match n {
+            1 => format!("{stem}.md"),
+            n => format!("{stem} ({n}).md"),
+        })
+        .find(|file| !directory.join(file).exists())
+        .ok_or("Too many exports with this name.")?;
+    save_download(app, file, data).await
+}
+
+/// Print the page; the print stylesheet reduces it to the open note.
+#[tauri::command]
+fn print_note(window: tauri::WebviewWindow) -> Result<(), String> {
+    window.print().map_err(|e| e.to_string())
+}
+
+async fn save_download(app: tauri::AppHandle, file: String, data: String) -> Result<String, String> {
     if data.len() > 200_000_000 {
-        return Err("Backup exceeds 200 MB.".into());
+        return Err("Export exceeds 200 MB.".into());
     }
     tauri::async_runtime::spawn_blocking(move || {
         let directory = app.path().download_dir().map_err(|e| e.to_string())?;
         fs::create_dir_all(&directory).map_err(|e| e.to_string())?;
-        let stamp = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map_err(|e| e.to_string())?
-            .as_nanos();
-        let path = directory.join(format!("SnapNote-backup-{stamp}.json"));
+        let path = directory.join(file);
         let mut options = fs::OpenOptions::new();
         options.write(true).create_new(true);
         #[cfg(unix)]
@@ -857,7 +891,9 @@ fn main() {
             finish_close,
             quit_app,
             idle_seconds,
-            export_backup
+            export_backup,
+            export_file,
+            print_note
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

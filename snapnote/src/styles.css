@@ -1700,3 +1700,46 @@ h1 {
     transition: none !important;
   }
 }
+
+/* ── Print: only the open note (Export → Print or save as PDF) ── */
+.print-title {
+  display: none;
+}
+@media print {
+  html,
+  body,
+  #root,
+  .workspace-shell,
+  .shell-body,
+  .workspace-main,
+  .notes-workspace,
+  .note-editor,
+  .note-paper {
+    display: block !important;
+    position: static !important;
+    height: auto !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    background: #fff !important;
+    color: #000 !important;
+  }
+  .titlebar,
+  .sidebar,
+  .status-bar,
+  .page-heading,
+  .notes-index,
+  .note-toolbar,
+  .error-banner,
+  .notice-banner,
+  .resize-handle,
+  .drawer-backdrop,
+  .note-image-actions {
+    display: none !important;
+  }
+  .note-paper .print-title {
+    display: block;
+    margin: 0 0 16px;
+  }
+}

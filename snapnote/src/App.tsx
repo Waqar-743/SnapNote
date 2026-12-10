@@ -53,6 +53,7 @@ import {
   templateVariables,
   type Clip,
   type ClipboardPayload,
+  type Note,
   type View,
   type Workspace,
 } from "./workspace";
@@ -529,6 +530,25 @@ function DesktopWorkspace() {
 
   lockRef.current = () => void lockNow();
 
+  const exportNote = (note: Note, format: "markdown" | "pdf") =>
+    void run(async () => {
+      if (format === "pdf") {
+        // The print stylesheet shows only the open note; choose "Save as PDF".
+        if (native) await invoke("print_note");
+        else window.print();
+        return;
+      }
+      const { htmlToMarkdown } = await import("./markdown");
+      const markdown = htmlToMarkdown(note.content, note.title);
+      if (native)
+        setNotice(
+          `Note exported: ${await invoke<string>("export_file", { name: note.title, data: markdown })}`,
+        );
+      else {
+        download(`${note.title || "SnapNote note"}.md`, markdown);
+        setNotice("Note downloaded as Markdown.");
+      }
+    });
   /** A clip's data with any snippet {{variables}} filled in, or null if cancelled. */
   const fillClip = async (clip: Clip, clipboard?: string) => {
     if (!clip.snippet || clip.type !== "text") return clip.data;
@@ -1010,6 +1030,7 @@ function DesktopWorkspace() {
                 }}
                 onConfirm={dialog.confirm}
                 onAlert={dialog.alert}
+                onExport={exportNote}
               />
             </Suspense>
           ) : (

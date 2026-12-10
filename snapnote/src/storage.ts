@@ -187,7 +187,8 @@ export const legacyExport = () =>
   });
 
 export function download(filename: string, data: string) {
-  const url = URL.createObjectURL(new Blob([data], { type: "application/json" }));
+  const type = filename.endsWith(".md") ? "text/markdown" : "application/json";
+  const url = URL.createObjectURL(new Blob([data], { type }));
   const link = document.createElement("a");
   link.href = url;
   link.download = filename;
