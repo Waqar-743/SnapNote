@@ -1,4 +1,4 @@
-import { useEffect, useState, type RefObject } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 import {
   Braces,
   Check,
@@ -60,12 +60,78 @@ type Props = {
   copiedId: string | null;
   ocrBusy: boolean;
   actions: LibraryActions;
+  /** Compact quick-access window: Enter pastes into the previous app. */
+  quick: boolean;
+  /** False while a dialog or panel owns the keyboard. */
+  keyboard: boolean;
+  cursor?: number;
 };
+
+const typing = (el: Element | null) =>
+  el instanceof HTMLTextAreaElement ||
+  el instanceof HTMLSelectElement ||
+  (el instanceof HTMLInputElement && el.type !== "checkbox") ||
+  (el instanceof HTMLElement && el.isContentEditable);
 
 export default function Library(props: Props) {
   const { clips, query, setQuery, checked, setChecked, actions, selected } = props;
   const [list, setList] = useState(false);
   const picked = props.workspace.clips.filter((c) => checked.includes(c.id));
+  const { quick, keyboard, limit, select } = props;
+  // Quick access highlights the best match so Enter acts on it immediately.
+  const [cursor, setCursor] = useState(quick ? 0 : -1);
+  const grid = useRef<HTMLDivElement>(null);
+  useEffect(() => setCursor(quick ? 0 : -1), [query, quick, clips.length]);
+  useEffect(() => {
+    grid.current
+      ?.querySelector(".clip-card.cursor")
+      ?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }, [cursor]);
+  useEffect(() => {
+    if (!keyboard) return;
+    const onKey = (e: KeyboardEvent) => {
+      const active = document.activeElement;
+      const inSearch = active === props.searchRef.current;
+      if (typing(active) && !inSearch) return;
+      // Enter on a focused button belongs to that button; arrows still move.
+      const free = inSearch || !active || active === document.body;
+      if (!free && !active?.closest(".clip-grid")) return;
+      const shown = Math.min(clips.length, limit);
+      if (!shown) return;
+      const cards = Array.from(grid.current?.children ?? []) as HTMLElement[];
+      const columns = Math.max(1, cards.filter((c) => c.offsetTop === cards[0]?.offsetTop).length);
+      const move = (to: number) => {
+        e.preventDefault();
+        setCursor(Math.max(0, Math.min(shown - 1, to)));
+      };
+      const act = (index: number, copyOnly = false) => {
+        const clip = clips[index];
+        if (!clip) return;
+        e.preventDefault();
+        if (copyOnly) actions.copyClip(clip);
+        else if (quick || e.ctrlKey || e.metaKey) actions.pasteClip(clip);
+        else select(clip.id);
+      };
+      const at = Math.max(cursor, 0);
+      const digit = /^[1-9]$/.test(e.key) ? Number(e.key) - 1 : -1;
+      if (e.key === "ArrowDown") move(cursor < 0 ? 0 : at + columns);
+      else if (e.key === "ArrowUp") move(at - columns);
+      else if (e.key === "ArrowRight" && !inSearch) move(at + 1);
+      else if (e.key === "ArrowLeft" && !inSearch) move(at - 1);
+      else if (e.key === "Home" && !inSearch) move(0);
+      else if (e.key === "End" && !inSearch) move(shown - 1);
+      else if (!free) return;
+      else if (e.key === "Enter" && cursor >= 0) act(cursor, e.shiftKey);
+      else if (digit >= 0 && (e.ctrlKey || e.metaKey || !inSearch) && !e.altKey)
+        act(digit, e.shiftKey && !quick);
+      else if (e.key === "Delete" && !inSearch && cursor >= 0) {
+        e.preventDefault();
+        actions.removeClips([clips[cursor].id]);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [keyboard, clips, limit, cursor, quick, actions, select, props.searchRef]);
   return (
     <>
       <div className="library-toolbar">
@@ -109,6 +175,12 @@ export default function Library(props: Props) {
           />
         </div>
       </div>
+      {quick && clips.length > 0 && (
+        <p className="quick-hint" aria-label="Keyboard shortcuts">
+          <kbd>↑↓</kbd> choose · <kbd>Enter</kbd> paste into app · <kbd>Shift Enter</kbd> copy ·{" "}
+          <kbd>Ctrl 1–9</kbd> pick · <kbd>Esc</kbd> hide
+        </p>
+      )}
       {checked.length > 0 && (
         <div className="selection-bar">
           <strong>{checked.length} selected</strong>
@@ -142,9 +214,9 @@ export default function Library(props: Props) {
       <div className={`library-body ${selected ? "with-details" : ""}`}>
         <div className="clip-scroll">
           {clips.length ? (
-            <div className={`clip-grid ${list ? "list-view" : ""}`}>
-              {clips.slice(0, props.limit).map((clip) => (
-                <ClipCard key={clip.id} clip={clip} {...props} />
+            <div className={`clip-grid ${list ? "list-view" : ""}`} ref={grid}>
+              {clips.slice(0, props.limit).map((clip, index) => (
+                <ClipCard key={clip.id} clip={clip} index={index} {...props} cursor={cursor} />
               ))}
             </div>
           ) : (
@@ -177,13 +249,16 @@ export default function Library(props: Props) {
 
 function ClipCard({
   clip,
+  index,
+  cursor,
+  quick,
   selected,
   select,
   checked,
   setChecked,
   copiedId,
   actions,
-}: Props & { clip: Clip }) {
+}: Props & { clip: Clip; index: number }) {
   const kind = clipKind(clip);
   const KindIcon = KIND_ICONS[kind];
   const image = clip.type === "image";
@@ -191,7 +266,8 @@ function ClipCard({
   const title = clip.title || "Untitled clip";
   return (
     <article
-      className={`clip-card kind-${kind.toLowerCase()} ${selected?.id === clip.id ? "chosen" : ""} ${isChecked ? "checked" : ""}`}
+      className={`clip-card kind-${kind.toLowerCase()} ${selected?.id === clip.id ? "chosen" : ""} ${isChecked ? "checked" : ""} ${cursor === index ? "cursor" : ""}`}
+      aria-current={cursor === index || undefined}
     >
       <header className="clip-meta">
         <input
@@ -207,6 +283,11 @@ function ClipCard({
         <span className="type-badge">
           <KindIcon size={12} /> {kind}
         </span>
+        {quick && index < 9 && (
+          <kbd className="clip-number" title={`Ctrl + ${index + 1}`}>
+            {index + 1}
+          </kbd>
+        )}
         <IconButton
           className={`small star ${clip.favorite ? "favorite" : ""}`}
           label={clip.favorite ? "Remove favorite" : "Add favorite"}

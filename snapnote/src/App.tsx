@@ -410,6 +410,7 @@ function DesktopWorkspace() {
         else if (drawer) setDrawer(false);
         else if (selectedId) setSelectedId(null);
         else if (document.activeElement === searchRef.current && query) setQuery("");
+        else if (quick && native) void getCurrentWindow().hide();
       }
       // Keep keyboard focus inside the topmost modal surface.
       if (e.key === "Tab" && overlay) {
@@ -448,6 +449,7 @@ function DesktopWorkspace() {
     drawer,
     selectedId,
     query,
+    quick,
   ]);
 
   const copyPayload = async (payload: ClipboardPayload) => {
@@ -997,6 +999,8 @@ function DesktopWorkspace() {
               copiedId={copiedId}
               ocrBusy={ocrBusy}
               actions={actions}
+              quick={quick}
+              keyboard={!overlay}
             />
           )}
         </main>
