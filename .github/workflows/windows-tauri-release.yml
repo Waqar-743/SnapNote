@@ -62,6 +62,7 @@ jobs:
           cargo install tauri-driver --locked
           choco install tesseract -y --no-progress
           "C:\Program Files\Tesseract-OCR" >> $env:GITHUB_PATH
+          python -m pip install --disable-pip-version-check cryptography
 
       - name: Build isolated native test application
         run: npm run tauri build -- --debug --no-bundle --config scripts/tauri.test.conf.json
