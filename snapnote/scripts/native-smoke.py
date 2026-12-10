@@ -243,7 +243,8 @@ def wait_target(expected, timeout=10):
         if TARGET_TEXT.read_text(errors='replace').replace('\r\n', '\n').endswith(expected):
             return
         time.sleep(.15)
-    raise AssertionError(f'The other app received {TARGET_TEXT.read_text(errors="replace")!r}, expected …{expected!r}')
+    alerts = js('return Array.from(document.querySelectorAll("[role=alert]")).map(e=>e.innerText).join(" | ")')
+    raise AssertionError(f'The other app received {TARGET_TEXT.read_text(errors="replace")!r}, expected …{expected!r}; SnapNote alerts: {alerts!r}')
 
 def stop_target():
     global TARGET
