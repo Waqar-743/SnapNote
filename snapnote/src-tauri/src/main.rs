@@ -1,6 +1,8 @@
 // Prevents additional console window on Windows in release, DO NOT REMOVE!!
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod native;
+
 use std::{
     collections::{hash_map::DefaultHasher, HashMap},
     fs,
@@ -399,6 +401,11 @@ fn close_pinned_images(app: tauri::AppHandle) -> Result<(), String> {
 }
 
 #[tauri::command]
+fn idle_seconds() -> Option<u64> {
+    native::idle_seconds()
+}
+
+#[tauri::command]
 fn quit_app(app: tauri::AppHandle) {
     app.exit(0);
 }
@@ -562,6 +569,22 @@ fn main() {
             if let Err(error) = tray_builder.build(app) {
                 warn(app.handle(), format!("Tray icon unavailable: {error}"));
             }
+            #[cfg(windows)]
+            {
+                // Report session locks so an encrypted workspace can lock with them.
+                let handle = app.handle().clone();
+                std::thread::spawn(move || {
+                    let mut was_locked = false;
+                    loop {
+                        std::thread::sleep(Duration::from_secs(2));
+                        let locked = native::screen_locked();
+                        if locked && !was_locked {
+                            let _ = handle.emit("screen-locked", ());
+                        }
+                        was_locked = locked;
+                    }
+                });
+            }
             let handle = app.handle().clone();
             let mut last_warning = String::new();
             std::thread::spawn(move || loop {
@@ -613,6 +636,7 @@ fn main() {
             close_pinned_images,
             finish_close,
             quit_app,
+            idle_seconds,
             export_backup
         ])
         .run(tauri::generate_context!())

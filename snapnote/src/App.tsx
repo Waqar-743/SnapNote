@@ -43,6 +43,7 @@ import {
 } from "lucide-react";
 import {
   addClip,
+  expireClips,
   fillTemplate,
   id,
   inView,
@@ -55,6 +56,7 @@ import {
 } from "./workspace";
 import {
   download,
+  encryptedWorkspace,
   legacyExport,
   loadWorkspace,
   lockWorkspace,
@@ -260,6 +262,38 @@ function DesktopWorkspace() {
     );
   }, [workspace?.settings.capture]);
   useEffect(() => setLimit(200), [view, deferredQuery]);
+  const expireDays = workspace?.settings.expireDays ?? 0;
+  useEffect(() => {
+    if (!expireDays) return;
+    const sweep = () =>
+      mutate((w) => {
+        const clips = expireClips(w.clips, w.settings.expireDays);
+        return clips.length === w.clips.length ? w : { ...w, clips };
+      });
+    sweep();
+    const timer = window.setInterval(sweep, 10 * 60_000);
+    return () => clearInterval(timer);
+  }, [expireDays, mutate]);
+  // Auto-lock uses system-wide idle time where the OS reports it, else app activity.
+  const lastActivity = useRef(Date.now());
+  const lockRef = useRef<() => void>(() => {});
+  useEffect(() => {
+    const bump = () => (lastActivity.current = Date.now());
+    const events = ["pointerdown", "pointermove", "keydown", "wheel"];
+    events.forEach((e) => window.addEventListener(e, bump, { passive: true }));
+    return () => events.forEach((e) => window.removeEventListener(e, bump));
+  }, []);
+  const autoLock = workspace?.settings.autoLockMinutes ?? 0;
+  useEffect(() => {
+    if (!autoLock) return;
+    const timer = window.setInterval(async () => {
+      if (!encryptedWorkspace || !latest.current) return;
+      const system = native ? await invoke<number | null>("idle_seconds").catch(() => null) : null;
+      const idle = system ?? (Date.now() - lastActivity.current) / 1000;
+      if (idle >= autoLock * 60) lockRef.current();
+    }, 15_000);
+    return () => clearInterval(timer);
+  }, [autoLock]);
   useEffect(() => {
     if (!notice) return;
     const timer = window.setTimeout(() => setNotice(""), 5000);
@@ -336,6 +370,9 @@ function DesktopWorkspace() {
         setView("notes");
       }),
       listen("quick-access", () => void quickHandler.current(true)),
+      listen("screen-locked", () => {
+        if (encryptedWorkspace && latest.current?.settings.lockWithScreen) lockRef.current();
+      }),
       listen("quit-requested", async () => {
         // Flush the last change before the tray's "Quit" exits the process.
         await (latest.current ? saveWorkspace(latest.current) : Promise.resolve()).catch(() => {});
@@ -455,6 +492,7 @@ function DesktopWorkspace() {
   };
   const lockNow = () =>
     run(async () => {
+      if (!latest.current || locking.current) return;
       locking.current = true;
       try {
         if (native) {
@@ -480,6 +518,8 @@ function DesktopWorkspace() {
         throw e;
       }
     });
+
+  lockRef.current = () => void lockNow();
 
   const actions: LibraryActions = {
     copyText: (data) => void run(() => copyPayload({ type: "text", data })),

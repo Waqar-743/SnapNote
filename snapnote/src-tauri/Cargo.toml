@@ -21,3 +21,12 @@ base64 = "0.22"
 image = { version = "0.25", default-features = true, features = ["png", "jpeg"] }
 rusty-tesseract = "1.1"
 
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.59", features = [
+  "Win32_Foundation",
+  "Win32_System_StationsAndDesktops",
+  "Win32_System_SystemInformation",
+  "Win32_UI_Input_KeyboardAndMouse",
+  "Win32_UI_WindowsAndMessaging",
+] }

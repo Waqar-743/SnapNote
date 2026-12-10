@@ -5,6 +5,9 @@ import { version } from "../../package.json";
 import { createBackup, readBackup } from "../backup";
 import { download, enableWorkspaceEncryption, encryptedWorkspace } from "../storage";
 import {
+  AUTO_LOCK_MINUTES,
+  expireClips,
+  EXPIRY_DAYS,
   mergeWorkspace,
   protectedClip,
   pruneClips,
@@ -82,6 +85,26 @@ export default function SettingsPanel(props: Props) {
       ...w,
       settings: { ...w.settings, historyLimit: limit },
       clips: pruneClips(w.clips, limit),
+    }));
+  };
+  const changeExpiry = async (days: number) => {
+    const w = latest.current!;
+    const removed = w.clips.length - expireClips(w.clips, days).length;
+    if (
+      removed &&
+      !(await confirm({
+        title: `Delete ${removed} old ${removed === 1 ? "clip" : "clips"} now?`,
+        description: `Clips unused for ${days} ${days === 1 ? "day" : "days"} are removed now and from then on. Favorites, snippets, and grouped clips are kept.`,
+        confirmLabel: "Turn on cleanup",
+        tone: "danger",
+        icon: "warning",
+      }))
+    )
+      return;
+    mutate((w) => ({
+      ...w,
+      settings: { ...w.settings, expireDays: days },
+      clips: expireClips(w.clips, days),
     }));
   };
   const encrypt = () =>
@@ -260,6 +283,62 @@ export default function SettingsPanel(props: Props) {
                       : "Turn on encryption to protect notes and clips at rest."}
                   </span>
                 </p>
+              </section>
+              <section className="settings-card">
+                <h3>Cleanup & auto-lock</h3>
+                <label className="setting-row">
+                  <span>
+                    <strong>Delete old clips</strong>
+                    <small>Removes clips you have not copied again. Protected clips stay.</small>
+                  </span>
+                  <select
+                    aria-label="Delete old clips"
+                    value={settings.expireDays}
+                    onChange={(e) => void changeExpiry(Number(e.target.value))}
+                  >
+                    {EXPIRY_DAYS.map((d) => (
+                      <option key={d} value={d}>
+                        {d ? `After ${d} ${d === 1 ? "day" : "days"}` : "Never"}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="setting-row">
+                  <span>
+                    <strong>Lock when idle</strong>
+                    <small>
+                      {encryptedWorkspace
+                        ? "Locks after no keyboard or mouse use for this long."
+                        : "Available once workspace encryption is on."}
+                    </small>
+                  </span>
+                  <select
+                    aria-label="Lock when idle"
+                    disabled={!encryptedWorkspace}
+                    value={settings.autoLockMinutes}
+                    onChange={(e) => setSetting("autoLockMinutes", Number(e.target.value))}
+                  >
+                    {AUTO_LOCK_MINUTES.map((m) => (
+                      <option key={m} value={m}>
+                        {m ? `After ${m} min` : "Never"}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="setting-row">
+                  <span>
+                    <strong>Lock with Windows</strong>
+                    <small>Lock the workspace when you lock your PC (Windows + L).</small>
+                  </span>
+                  <input
+                    type="checkbox"
+                    className="switch"
+                    aria-label="Lock with Windows"
+                    disabled={!encryptedWorkspace}
+                    checked={settings.lockWithScreen}
+                    onChange={(e) => setSetting("lockWithScreen", e.target.checked)}
+                  />
+                </label>
               </section>
               <section className="settings-card">
                 <h3>Window & tray</h3>

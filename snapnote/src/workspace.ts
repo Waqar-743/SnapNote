@@ -17,6 +17,12 @@ export type Settings = {
   capture: boolean;
   historyLimit: number;
   theme: "light" | "dark";
+  /** Delete unprotected clips older than this many days (0 keeps them). */
+  expireDays: number;
+  /** Lock an encrypted workspace after this many idle minutes (0 never). */
+  autoLockMinutes: number;
+  /** Lock an encrypted workspace when the Windows session locks. */
+  lockWithScreen: boolean;
 };
 export type Workspace = {
   version: 2;
@@ -38,6 +44,16 @@ export type View =
   | `session:${string}`;
 
 export const id = () => crypto.randomUUID();
+export const EXPIRY_DAYS = [0, 1, 7, 30, 90];
+export const AUTO_LOCK_MINUTES = [0, 5, 15, 30, 60];
+export const DEFAULT_SETTINGS: Settings = {
+  capture: false,
+  historyLimit: 200,
+  theme: "light",
+  expireDays: 0,
+  autoLockMinutes: 0,
+  lockWithScreen: false,
+};
 export const MAX_DATA_LENGTH = 12_000_000;
 const MAX_HISTORY_BYTES = 80_000_000;
 const TEMPLATE = /\{\{\s*([^{}]+?)\s*\}\}/g;
@@ -82,7 +98,7 @@ export function freshWorkspace(): Workspace {
     activeNoteId: note.id,
     folders: [],
     sessions: [],
-    settings: { capture: false, historyLimit: 200, theme: "light" },
+    settings: { ...DEFAULT_SETTINGS },
   };
 }
 
@@ -131,7 +147,8 @@ const validClip = (c: Clip) =>
 
 export function validateWorkspace(value: unknown): Workspace {
   const w = value as Workspace;
-  const s = w?.settings;
+  // Settings added in later versions fall back to their defaults.
+  const s = w?.settings && { ...DEFAULT_SETTINGS, ...w.settings };
   if (
     !w ||
     w.version !== 2 ||
@@ -148,12 +165,15 @@ export function validateWorkspace(value: unknown): Workspace {
     !["light", "dark"].includes(s.theme) ||
     !Number.isInteger(s.historyLimit) ||
     s.historyLimit < 20 ||
-    s.historyLimit > 2000
+    s.historyLimit > 2000 ||
+    !EXPIRY_DAYS.includes(s.expireDays) ||
+    !AUTO_LOCK_MINUTES.includes(s.autoLockMinutes) ||
+    typeof s.lockWithScreen !== "boolean"
   )
     throw new Error(
       "This file is not a valid SnapNote workspace. Your current data has not been changed.",
     );
-  return w;
+  return { ...w, settings: s };
 }
 
 export const protectedClip = (c: Clip) =>
@@ -169,6 +189,13 @@ export function pruneClips(clips: Clip[], limit: number) {
     bytes += c.data.length * 2;
     return count <= limit && bytes <= MAX_HISTORY_BYTES;
   });
+}
+
+/** Drop unprotected clips not used within the last `days` days. */
+export function expireClips(clips: Clip[], days: number, now = Date.now()) {
+  if (!days) return clips;
+  const cutoff = now - days * 86_400_000;
+  return clips.filter((c) => protectedClip(c) || c.updatedAt >= cutoff);
 }
 
 export function addClip(w: Workspace, payload: ClipboardPayload): Workspace {

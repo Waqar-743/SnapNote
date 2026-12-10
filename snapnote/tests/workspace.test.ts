@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   addClip,
+  expireClips,
   freshWorkspace,
   mergeWorkspace,
   searchClips,
@@ -133,4 +134,23 @@ test("merging a duplicate restores missing organization and extracted image text
   assert.equal(current.clips[0].ocr, "");
   merged.clips[0].ocr = "A newer extraction";
   assert.equal(mergeWorkspace(merged, incoming).clips[0].ocr, "A newer extraction");
+});
+test("expiry drops only old unprotected clips; older workspaces gain default settings", () => {
+  let w = freshWorkspace();
+  for (const data of ["old", "kept favorite", "fresh"]) w = addClip(w, { type: "text", data });
+  const day = 86_400_000;
+  const now = Date.now();
+  w.clips = w.clips.map((c) =>
+    c.data === "fresh" ? c : { ...c, updatedAt: now - 10 * day, favorite: c.data !== "old" },
+  );
+  assert.deepEqual(
+    expireClips(w.clips, 7, now).map((c) => c.data),
+    ["fresh", "kept favorite"],
+  );
+  assert.equal(expireClips(w.clips, 0, now), w.clips);
+  const { expireDays: _e, autoLockMinutes: _a, lockWithScreen: _l, ...legacy } = w.settings;
+  const upgraded = validateWorkspace({ ...w, settings: legacy });
+  assert.equal(upgraded.settings.expireDays, 0);
+  assert.equal(upgraded.settings.lockWithScreen, false);
+  assert.throws(() => validateWorkspace({ ...w, settings: { ...w.settings, expireDays: 3 } }));
 });
