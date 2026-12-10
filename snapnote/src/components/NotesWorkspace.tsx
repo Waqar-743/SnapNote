@@ -48,6 +48,7 @@ import {
 } from "lucide-react";
 import { id, plainText, type ClipboardPayload, type Note, type Workspace } from "../workspace";
 import type { AlertOptions, ConfirmOptions } from "./AppDialog";
+import { recognizeText } from "../ocr";
 import { errorText, IconButton } from "./ui";
 
 export type Capture = { nonce: string; payload: ClipboardPayload };
@@ -78,9 +79,7 @@ function OCRImageNode({ node, editor, getPos, deleteNode }: NodeViewProps) {
       const base64Data = src.startsWith("data:image")
         ? src
         : await readAsDataUrl(await (await fetch(src)).blob());
-      const text = await invoke<string>("extract_text_from_image", {
-        base64Data,
-      });
+      const text = await recognizeText(base64Data);
       const position = typeof getPos === "function" ? getPos() : null;
       if (typeof position === "number")
         editor

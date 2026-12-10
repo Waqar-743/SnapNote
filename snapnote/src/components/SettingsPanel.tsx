@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { Download, ExternalLink, Lock, ShieldCheck, Trash2, Upload, X } from "lucide-react";
 import { version } from "../../package.json";
@@ -15,7 +15,8 @@ import {
   type Workspace,
 } from "../workspace";
 import type { ConfirmOptions } from "./AppDialog";
-import { IconButton } from "./ui";
+import { errorText, IconButton } from "./ui";
+import { languageName } from "../ocr";
 
 const native = isTauri();
 const PROJECT_URL = "https://github.com/Waqar-743/SnapNote";
@@ -57,6 +58,19 @@ export default function SettingsPanel(props: Props) {
   const [vault, setVault] = useState({ password: "", confirmation: "" });
   const [backupPassword, setBackupPassword] = useState("");
   const importRef = useRef<HTMLInputElement>(null);
+  const [ocrInstalled, setOcrInstalled] = useState<string[] | string>([]);
+  useEffect(() => {
+    if (!native || mode !== "settings") return;
+    invoke<string[]>("ocr_languages")
+      .then(setOcrInstalled)
+      .catch((e) => setOcrInstalled(errorText(e)));
+  }, [mode]);
+  const toggleLanguage = (code: string, on: boolean) => {
+    const next = on
+      ? [...settings.ocrLanguages, code]
+      : settings.ocrLanguages.filter((l) => l !== code);
+    if (next.length && next.length <= 10) setSetting("ocrLanguages", next);
+  };
   const busyRun = (action: () => Promise<void>) =>
     run(async () => {
       setBusy(true);
@@ -424,6 +438,34 @@ export default function SettingsPanel(props: Props) {
                     if (file) void importBackup(file);
                   }}
                 />
+              </section>
+              <section className="settings-card">
+                <h3>Text recognition (OCR)</h3>
+                <p className="muted">
+                  Languages to read in images, on this device. Choose only the ones you need—each
+                  extra language makes recognition slower.
+                </p>
+                {typeof ocrInstalled === "string" ? (
+                  <p className="inline-error">{ocrInstalled}</p>
+                ) : (
+                  <div className="language-grid" role="group" aria-label="OCR languages">
+                    {[...new Set([...settings.ocrLanguages, ...ocrInstalled])].map((code) => (
+                      <label key={code} className="check-label">
+                        <input
+                          type="checkbox"
+                          checked={settings.ocrLanguages.includes(code)}
+                          disabled={
+                            settings.ocrLanguages.length === 1 &&
+                            settings.ocrLanguages.includes(code)
+                          }
+                          onChange={(e) => toggleLanguage(code, e.target.checked)}
+                        />
+                        {languageName(code)}
+                        {native && !ocrInstalled.includes(code) && <small>not installed</small>}
+                      </label>
+                    ))}
+                  </div>
+                )}
               </section>
               <section className="settings-card danger-zone">
                 <h3>Clear recent history</h3>

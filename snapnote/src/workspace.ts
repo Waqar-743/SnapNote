@@ -25,6 +25,8 @@ export type Settings = {
   autoLockMinutes: number;
   /** Lock an encrypted workspace when the Windows session locks. */
   lockWithScreen: boolean;
+  /** Tesseract languages used for OCR, e.g. ["eng", "urd"]. */
+  ocrLanguages: string[];
 };
 export type Workspace = {
   version: 2;
@@ -55,6 +57,7 @@ export const DEFAULT_SETTINGS: Settings = {
   expireDays: 0,
   autoLockMinutes: 0,
   lockWithScreen: false,
+  ocrLanguages: ["eng"],
 };
 export const MAX_DATA_LENGTH = 12_000_000;
 const MAX_HISTORY_BYTES = 80_000_000;
@@ -190,7 +193,11 @@ export function validateWorkspace(value: unknown): Workspace {
     s.historyLimit > 2000 ||
     !EXPIRY_DAYS.includes(s.expireDays) ||
     !AUTO_LOCK_MINUTES.includes(s.autoLockMinutes) ||
-    typeof s.lockWithScreen !== "boolean"
+    typeof s.lockWithScreen !== "boolean" ||
+    !Array.isArray(s.ocrLanguages) ||
+    !s.ocrLanguages.length ||
+    s.ocrLanguages.length > 10 ||
+    !s.ocrLanguages.every((l) => typeof l === "string" && /^\w{1,20}$/.test(l))
   )
     throw new Error(
       "This file is not a valid SnapNote workspace. Your current data has not been changed.",

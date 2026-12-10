@@ -1031,6 +1031,11 @@ h1 {
   color: var(--clay);
   font-size: 11px;
 }
+.language-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 4px 12px;
+}
 .copy-row {
   display: grid;
   grid-template-columns: 1fr auto;

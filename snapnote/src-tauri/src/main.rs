@@ -2,6 +2,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod native;
+mod ocr;
 
 use std::{
     collections::{hash_map::DefaultHasher, HashMap},
@@ -9,7 +10,6 @@ use std::{
     hash::{Hash, Hasher},
     io::Cursor,
     io::Write,
-    process::Command,
     sync::{
         atomic::{AtomicBool, Ordering},
         mpsc, Mutex,
@@ -19,7 +19,6 @@ use std::{
 
 use base64::{engine::general_purpose::STANDARD, Engine};
 use image::{DynamicImage, ImageBuffer, ImageFormat, Rgba};
-use rusty_tesseract::{image_to_string, Args, Image};
 use serde::{Deserialize, Serialize};
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::TrayIconBuilder;
@@ -666,29 +665,25 @@ async fn save_download(app: tauri::AppHandle, file: String, data: String) -> Res
     .map_err(|e| e.to_string())?
 }
 
-fn ensure_tesseract_available() -> Result<(), String> {
-    match Command::new("tesseract").arg("--version").output() {
-        Ok(output) if output.status.success() => Ok(()),
-        Ok(_) | Err(_) => Err(
-            "OCR engine not available. Install Tesseract and restart the app. Linux: `sudo apt install tesseract-ocr`, macOS: `brew install tesseract`, Windows: install Tesseract and add it to PATH.".to_string(),
-        ),
-    }
-}
-
 #[tauri::command]
-async fn extract_text_from_image(base64_data: String) -> Result<String, String> {
+async fn extract_text_from_image(
+    app: tauri::AppHandle,
+    base64_data: String,
+    languages: Option<Vec<String>>,
+) -> Result<String, String> {
     tauri::async_runtime::spawn_blocking(move || {
-        ensure_tesseract_available()?;
         let decoded = decode_image(&base64_data)?;
-        // rusty-tesseract owns a unique NamedTempFile and removes it on drop.
-        let image_input = Image::from_dynamic_image(&decoded)
-            .map_err(|e| format!("Unable to prepare image for OCR: {e}"))?;
-        image_to_string(&image_input, &Args::default())
-            .map(|text| text.trim().to_string())
-            .map_err(|e| format!("OCR failed. Check installed Tesseract language data: {e}"))
+        ocr::recognize(&app, &decoded, &languages.unwrap_or_default())
     })
     .await
     .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn ocr_languages(app: tauri::AppHandle) -> Result<Vec<String>, String> {
+    tauri::async_runtime::spawn_blocking(move || ocr::languages(&app))
+        .await
+        .map_err(|e| e.to_string())?
 }
 
 fn main() {
@@ -876,6 +871,7 @@ fn main() {
         })
         .invoke_handler(tauri::generate_handler![
             extract_text_from_image,
+            ocr_languages,
             configure_capture,
             native_status,
             read_clipboard,

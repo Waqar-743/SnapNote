@@ -67,6 +67,7 @@ import {
   unlockWorkspace,
 } from "./storage";
 import { useAppDialog } from "./components/AppDialog";
+import { recognizeText, setOcrLanguages } from "./ocr";
 import { ResizeHandles, useWindowChrome, WindowControls } from "./components/WindowChrome";
 import Library, { type LibraryActions } from "./components/Library";
 import SettingsPanel from "./components/SettingsPanel";
@@ -265,6 +266,9 @@ function DesktopWorkspace() {
     );
   }, [workspace?.settings.capture]);
   useEffect(() => setLimit(200), [view, deferredQuery]);
+  useEffect(() => {
+    if (workspace) setOcrLanguages(workspace.settings.ocrLanguages);
+  }, [workspace?.settings.ocrLanguages]);
   const expireDays = workspace?.settings.expireDays ?? 0;
   useEffect(() => {
     if (!expireDays) return;
@@ -658,9 +662,7 @@ function DesktopWorkspace() {
       void run(async () => {
         setOcrBusy(true);
         try {
-          const ocr = await invoke<string>("extract_text_from_image", {
-            base64Data: clip.data,
-          });
+          const ocr = await recognizeText(clip.data);
           actions.patchClip(clip.id, { ocr });
           setNotice(ocr ? "Text extracted and searchable." : "No text detected in this image.");
         } finally {
