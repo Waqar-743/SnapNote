@@ -126,6 +126,8 @@ mod imp {
     pub fn wait_for_modifiers() {
         let _ = input(&[key(VK_MASK, false), key(VK_MASK, true)]);
         release_modifiers();
+        // The app handles the Alt release on its own thread; give it a moment.
+        thread::sleep(Duration::from_millis(80));
         if in_menu_mode() {
             let _ = input(&[key(VK_ESCAPE, false), key(VK_ESCAPE, true)]);
             thread::sleep(Duration::from_millis(50));
