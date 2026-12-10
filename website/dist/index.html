@@ -6,7 +6,7 @@
     <title>SnapNote — Free Private Clipboard Manager &amp; Notes App for Windows</title>
     <meta
       name="description"
-      content="SnapNote is a free, local-first clipboard manager and notes workspace for Windows 10 &amp; 11. Search clipboard history with Alt+X, reuse snippet templates, extract image text with offline OCR, and lock it with AES-256 — no account, no cloud, no telemetry."
+      content="SnapNote is a free, local-first clipboard manager and notes workspace for Windows 10 &amp; 11. Search clipboard history with Alt+X, paste into any app, expand snippets, extract image text with built-in offline OCR, and lock it with AES-256 — no account, no cloud, no telemetry."
     />
     <meta name="author" content="Waqar Ahmed" />
     <meta name="robots" content="index, follow, max-image-preview:large" />
@@ -57,11 +57,12 @@
           {
             "@type": "FAQPage",
             "mainEntity": [
-              { "@type": "Question", "name": "Does SnapNote need the Visual C++ Redistributable?", "acceptedAnswer": { "@type": "Answer", "text": "No. The C runtime is statically linked, so the installers run on a clean Windows 10 or 11 PC. Tesseract is only needed for optional offline OCR." } },
-              { "@type": "Question", "name": "Where is my clipboard and notes data stored?", "acceptedAnswer": { "@type": "Answer", "text": "In local transactional storage inside the app's profile on your PC. There is no cloud sync, no account, and no telemetry." } },
+              { "@type": "Question", "name": "Does SnapNote need the Visual C++ Redistributable?", "acceptedAnswer": { "@type": "Answer", "text": "No. The C runtime is statically linked, so the installers run on a clean Windows 10 or 11 PC. The Tesseract OCR engine is included too, so nothing else needs installing." } },
+              { "@type": "Question", "name": "Where is my clipboard and notes data stored?", "acceptedAnswer": { "@type": "Answer", "text": "In local transactional storage inside the app's profile on your PC. There is no cloud, no account, and no telemetry. Optional sync goes directly between your own PCs on your local network, encrypted with your passphrase." } },
               { "@type": "Question", "name": "Does Alt+X still work after I close the window?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. Closing the window keeps SnapNote in the system tray, so Alt+X stays ready. Choose Quit SnapNote in the tray menu to exit." } },
-              { "@type": "Question", "name": "Can SnapNote read text in screenshots offline?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. With Tesseract OCR installed, recognition runs on your PC and the text becomes searchable. Images are never uploaded." } },
+              { "@type": "Question", "name": "Can SnapNote read text in screenshots offline?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. The built-in Tesseract OCR engine runs on your PC in English, Urdu, Arabic, Hindi, French, German, Spanish, Portuguese, and Chinese, and the text becomes searchable. Images are never uploaded." } },
               { "@type": "Question", "name": "How does workspace encryption work?", "acceptedAnswer": { "@type": "Answer", "text": "Optional AES-256-GCM encryption with PBKDF2-SHA256 key derivation. The password is never stored or sent anywhere, so keep it and an encrypted backup safe." } },
+              { "@type": "Question", "name": "Can I sync SnapNote between my PCs without a cloud?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. Set the same passphrase on both PCs, allow sync on one, and enter its address on the other. Clips and notes travel only over your local network, end-to-end encrypted with AES-256-GCM." } },
               { "@type": "Question", "name": "Why does Windows SmartScreen warn on first install?", "acceptedAnswer": { "@type": "Answer", "text": "The indie installers are unsigned. Every release is built in public GitHub Actions and ships SHA-256 checksums you can verify." } }
             ]
           }
@@ -247,7 +248,8 @@
               Passwords, drafts, screenshots, and messages pass through your clipboard every day.
               SnapNote has no backend, no login, and no telemetry SDK. Data lives in local
               transactional storage, and the optional vault encrypts it with AES-256-GCM and
-              PBKDF2-SHA256.
+              PBKDF2-SHA256 — locking itself when you step away. Even sync skips the cloud: it
+              runs device to device on your own network.
             </p>
             <a class="link" href="https://github.com/Waqar-743/SnapNote/blob/main/docs/DESKTOP-GUIDE.md">
               Read the user guide →
@@ -261,6 +263,7 @@
               <tr><th scope="row">Works offline</th><td>Always</td><td>Limited</td></tr>
               <tr><th scope="row">Telemetry</th><td>None</td><td>Common</td></tr>
               <tr><th scope="row">Local encryption</th><td>Built in</td><td>Paid tier</td></tr>
+              <tr><th scope="row">Sync between devices</th><td>Encrypted, local network</td><td>Through their servers</td></tr>
               <tr><th scope="row">Notes, OCR &amp; snippets</th><td>All in one</td><td>Separate tools</td></tr>
               <tr><th scope="row">Price</th><td>Free</td><td>Subscription</td></tr>
             </tbody>
@@ -296,11 +299,11 @@
           <header class="section-head"><p class="eyebrow">Answers</p><h2>Frequently asked questions</h2></header>
           <details open>
             <summary>Does SnapNote need the Visual C++ Redistributable?</summary>
-            <p>No. The C runtime is statically linked, so the installers run on a clean Windows 10 or 11 PC. Tesseract is only needed for optional offline OCR.</p>
+            <p>No. The C runtime is statically linked, so the installers run on a clean Windows 10 or 11 PC. The Tesseract OCR engine is included too, so nothing else needs installing.</p>
           </details>
           <details>
             <summary>Where is my clipboard and notes data stored?</summary>
-            <p>In local transactional storage inside the app's profile on your PC. There is no cloud sync, no account, and no telemetry.</p>
+            <p>In local transactional storage inside the app's profile on your PC. There is no cloud, no account, and no telemetry. Optional sync goes directly between your own PCs on your local network, encrypted with your passphrase.</p>
           </details>
           <details>
             <summary>Does Alt+X still work after I close the window?</summary>
@@ -308,11 +311,15 @@
           </details>
           <details>
             <summary>Can SnapNote read text in screenshots offline?</summary>
-            <p>Yes. With <a href="https://github.com/tesseract-ocr/tesseract">Tesseract OCR</a> installed, recognition runs on your PC and the text becomes searchable. Images are never uploaded.</p>
+            <p>Yes. The built-in <a href="https://github.com/tesseract-ocr/tesseract">Tesseract OCR</a> engine runs on your PC in English, Urdu, Arabic, Hindi, French, German, Spanish, Portuguese, and Chinese, and the text becomes searchable. Images are never uploaded.</p>
           </details>
           <details>
             <summary>How does workspace encryption work?</summary>
             <p>Optional AES-256-GCM encryption with PBKDF2-SHA256 key derivation. The password is never stored or sent anywhere, so keep it and an encrypted backup safe.</p>
+          </details>
+          <details>
+            <summary>Can I sync SnapNote between my PCs without a cloud?</summary>
+            <p>Yes. Set the same passphrase on both PCs in <em>Settings → Sync between your devices</em>, allow sync on one, and enter its address on the other. Clips and notes travel only over your local network, end-to-end encrypted with AES-256-GCM.</p>
           </details>
           <details>
             <summary>Why does Windows SmartScreen warn on first install?</summary>
