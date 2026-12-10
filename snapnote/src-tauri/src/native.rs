@@ -34,7 +34,9 @@ pub fn activate(window: isize) {
 }
 
 /// Wait (briefly) until the user lets go of the shortcut's modifier keys,
-/// so synthetic keys are not combined with them.
+/// so synthetic keys are not combined with them. On Windows the hotkey
+/// swallows its letter, so the app in front sees a lone Alt press: mask it
+/// first, and leave the menu mode it may have opened once the keys are up.
 pub fn wait_for_modifiers() {
     imp::wait_for_modifiers()
 }
@@ -54,11 +56,18 @@ mod imp {
     use windows_sys::Win32::System::SystemInformation::GetTickCount;
     use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
         GetAsyncKeyState, SendInput, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT,
-        KEYEVENTF_EXTENDEDKEY, KEYEVENTF_KEYUP, VK_CONTROL, VK_LEFT, VK_LWIN, VK_MENU, VK_RIGHT,
-        VK_RWIN, VK_SHIFT,
+        KEYEVENTF_EXTENDEDKEY, KEYEVENTF_KEYUP, VK_CONTROL, VK_ESCAPE, VK_LEFT, VK_LWIN, VK_MENU,
+        VK_RIGHT, VK_RWIN, VK_SHIFT,
     };
     use windows_sys::Win32::UI::Input::KeyboardAndMouse::{GetLastInputInfo, LASTINPUTINFO};
-    use windows_sys::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, SetForegroundWindow};
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        GetForegroundWindow, GetGUIThreadInfo, GetWindowThreadProcessId, SetForegroundWindow,
+        GUITHREADINFO, GUI_INMENUMODE, GUI_SYSTEMMENUMODE,
+    };
+
+    /// An unassigned virtual key: pressing it between Alt down and Alt up
+    /// stops Windows from treating the Alt release as "open the menu".
+    const VK_MASK: u16 = 0xE8;
 
     pub fn idle_seconds() -> Option<u64> {
         let mut info = LASTINPUTINFO {
@@ -99,7 +108,31 @@ mod imp {
         unsafe { SetForegroundWindow(window as _) };
     }
 
+    fn in_menu_mode() -> bool {
+        // SAFETY: plain queries; `info` is a correctly sized GUITHREADINFO.
+        unsafe {
+            let window = GetForegroundWindow();
+            if window.is_null() {
+                return false;
+            }
+            let thread = GetWindowThreadProcessId(window, std::ptr::null_mut());
+            let mut info: GUITHREADINFO = std::mem::zeroed();
+            info.cbSize = std::mem::size_of::<GUITHREADINFO>() as u32;
+            GetGUIThreadInfo(thread, &mut info) != 0
+                && info.flags & (GUI_INMENUMODE | GUI_SYSTEMMENUMODE) != 0
+        }
+    }
+
     pub fn wait_for_modifiers() {
+        let _ = input(&[key(VK_MASK, false), key(VK_MASK, true)]);
+        release_modifiers();
+        if in_menu_mode() {
+            let _ = input(&[key(VK_ESCAPE, false), key(VK_ESCAPE, true)]);
+            thread::sleep(Duration::from_millis(50));
+        }
+    }
+
+    fn release_modifiers() {
         for _ in 0..100 {
             let held = [VK_CONTROL, VK_MENU, VK_SHIFT, VK_LWIN, VK_RWIN]
                 .iter()
@@ -144,6 +177,10 @@ mod imp {
         inputs.push(key(main, false));
         inputs.push(key(main, true));
         inputs.extend(modifiers.iter().rev().map(|m| key(*m, true)));
+        input(&inputs)
+    }
+
+    fn input(inputs: &[INPUT]) -> Result<(), String> {
         // SAFETY: `inputs` is a valid slice of keyboard INPUT records.
         let sent = unsafe {
             SendInput(
