@@ -14,6 +14,8 @@ import Image from "@tiptap/extension-image";
 import { closeHistory } from "@tiptap/pm/history";
 import { Placeholder } from "@tiptap/extensions";
 import Highlight from "@tiptap/extension-highlight";
+import CodeBlockLowlight from "@tiptap/extension-code-block-lowlight";
+import { lowlight } from "../highlight";
 import { TaskList, TaskItem } from "@tiptap/extension-list";
 import {
   Bold,
@@ -126,7 +128,9 @@ function OCRImageNode({ node, editor, getPos, deleteNode }: NodeViewProps) {
 }
 
 const extensions = () => [
-  StarterKit.configure({ link: { openOnClick: false, autolink: false } }),
+  StarterKit.configure({ codeBlock: false, link: { openOnClick: false, autolink: false } }),
+  // Code blocks detect their language and highlight as you type.
+  CodeBlockLowlight.configure({ lowlight, defaultLanguage: null }),
   Image.extend({
     addNodeView: () => ReactNodeViewRenderer(OCRImageNode),
   }).configure({

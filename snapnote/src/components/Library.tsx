@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type RefObject } from "react";
+import { lazy, Suspense, useEffect, useRef, useState, type RefObject } from "react";
 import {
   Braces,
   Check,
@@ -24,6 +24,7 @@ import {
 import { ABBREVIATION, clipKind, parseTags, type Clip, type Workspace } from "../workspace";
 import { IconButton } from "./ui";
 
+const Code = lazy(() => import("./Code"));
 const KIND_ICONS = {
   Text: FileText,
   Link: Link2,
@@ -308,7 +309,9 @@ function ClipCard({
         {image ? (
           <img src={clip.data} alt={title} loading="lazy" />
         ) : (
-          <pre>{clip.data.slice(0, 650)}</pre>
+          <Suspense fallback={<pre>{clip.data.slice(0, 650)}</pre>}>
+            <Code text={clip.data.slice(0, 650)} />
+          </Suspense>
         )}
       </button>
       <footer className="clip-card-footer">

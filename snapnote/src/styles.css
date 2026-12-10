@@ -1701,6 +1701,66 @@ h1 {
   }
 }
 
+/* ── Syntax highlighting (highlight.js classes from lowlight) ── */
+:root {
+  --code-keyword: #8a3b23;
+  --code-string: #4f6b3a;
+  --code-number: #9a6510;
+  --code-comment: #8b8a78;
+  --code-title: #2f5d86;
+  --code-attr: #7a4c8a;
+}
+.dark {
+  --code-keyword: #e59b80;
+  --code-string: #a9c98a;
+  --code-number: #e8b04a;
+  --code-comment: #7d7f6c;
+  --code-title: #8fb8de;
+  --code-attr: #c9a3d6;
+}
+.hljs-keyword,
+.hljs-selector-tag,
+.hljs-built_in,
+.hljs-meta .hljs-keyword {
+  color: var(--code-keyword);
+}
+.hljs-string,
+.hljs-regexp,
+.hljs-addition {
+  color: var(--code-string);
+}
+.hljs-number,
+.hljs-literal,
+.hljs-symbol {
+  color: var(--code-number);
+}
+.hljs-comment,
+.hljs-quote,
+.hljs-deletion {
+  color: var(--code-comment);
+  font-style: italic;
+}
+.hljs-title,
+.hljs-section,
+.hljs-name,
+.hljs-type {
+  color: var(--code-title);
+}
+.hljs-attr,
+.hljs-attribute,
+.hljs-variable,
+.hljs-template-variable,
+.hljs-property,
+.hljs-params {
+  color: var(--code-attr);
+}
+.hljs-emphasis {
+  font-style: italic;
+}
+.hljs-strong {
+  font-weight: 700;
+}
+
 /* ── Print: only the open note (Export → Print or save as PDF) ── */
 .print-title {
   display: none;
