@@ -8,3 +8,4 @@
 
 # Tesseract copied in by scripts/bundle-tesseract.ps1
 /resources/
+/target
