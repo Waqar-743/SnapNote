@@ -808,6 +808,8 @@ try:
     print('OCR languages:', ', '.join(invoke('ocr_languages')), flush=True)
     record('Settings lists the installed OCR languages by name')
 
+    # The English label comes from settings; the catalog arrives a moment later.
+    wait('return !!document.querySelector("[aria-label=\'Download Persian\']")', timeout=30)
     click('[aria-label="Download Persian"]')
     wait('return Array.from(document.querySelectorAll("[aria-label=\'OCR languages\'] label")).some(l=>l.textContent.includes("Persian") && l.querySelector("input").checked)', timeout=120)
     js('document.querySelector("[aria-label=\'Downloadable OCR languages\']").scrollIntoView({block:"center"});')
