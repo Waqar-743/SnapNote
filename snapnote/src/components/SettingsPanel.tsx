@@ -27,7 +27,14 @@ import {
 } from "../workspace";
 import type { ConfirmOptions } from "./AppDialog";
 import { errorText, IconButton } from "./ui";
-import { languageName } from "../ocr";
+import {
+  downloadLanguage,
+  languageName,
+  megabytes,
+  ocrCatalog,
+  removeLanguage,
+  type OcrLanguage,
+} from "../ocr";
 
 const native = isTauri();
 const PROJECT_URL = "https://github.com/Waqar-743/SnapNote";
@@ -76,19 +83,50 @@ export default function SettingsPanel(props: Props) {
     if (!value || (value.length >= 10 && value.length <= 200)) setSetting("syncSecret", value);
   };
   const importRef = useRef<HTMLInputElement>(null);
-  const [ocrInstalled, setOcrInstalled] = useState<string[] | string>([]);
+  const [catalog, setCatalog] = useState<OcrLanguage[] | string>([]);
+  const [downloads, setDownloads] = useState<Record<string, number>>({});
+  const loadCatalog = () =>
+    ocrCatalog()
+      .then(setCatalog)
+      .catch((e) => setCatalog(errorText(e)));
   useEffect(() => {
-    if (!native || mode !== "settings") return;
-    invoke<string[]>("ocr_languages")
-      .then(setOcrInstalled)
-      .catch((e) => setOcrInstalled(errorText(e)));
+    if (native && mode === "settings") void loadCatalog();
   }, [mode]);
+  const installed = typeof catalog === "string" ? [] : catalog.filter((l) => l.installed);
+  const available =
+    typeof catalog === "string"
+      ? []
+      : catalog
+          .filter((l) => !l.installed)
+          .sort((a, b) => languageName(a.code).localeCompare(languageName(b.code)));
   const toggleLanguage = (code: string, on: boolean) => {
     const next = on
       ? [...settings.ocrLanguages, code]
       : settings.ocrLanguages.filter((l) => l !== code);
     if (next.length && next.length <= 10) setSetting("ocrLanguages", next);
   };
+  const fetchLanguage = (language: OcrLanguage) =>
+    run(async () => {
+      const progress = (fraction: number) =>
+        setDownloads((d) => ({ ...d, [language.code]: fraction }));
+      progress(0);
+      try {
+        await downloadLanguage(language, progress);
+      } finally {
+        setDownloads(({ [language.code]: _, ...rest }) => rest);
+      }
+      await loadCatalog();
+      if (settings.ocrLanguages.length < 10)
+        setSetting("ocrLanguages", [...settings.ocrLanguages, language.code]);
+      notify(`${languageName(language.code)} is ready for text recognition.`);
+    });
+  const dropLanguage = (language: OcrLanguage) =>
+    run(async () => {
+      await removeLanguage(language.code);
+      const next = settings.ocrLanguages.filter((l) => l !== language.code);
+      setSetting("ocrLanguages", next.length ? next : ["eng"]);
+      await loadCatalog();
+    });
   const busyRun = (action: () => Promise<void>) =>
     run(async () => {
       setBusy(true);
@@ -553,26 +591,82 @@ export default function SettingsPanel(props: Props) {
                   Languages to read in images, on this device. Choose only the ones you need—each
                   extra language makes recognition slower.
                 </p>
-                {typeof ocrInstalled === "string" ? (
-                  <p className="inline-error">{ocrInstalled}</p>
+                {typeof catalog === "string" ? (
+                  <p className="inline-error">{catalog}</p>
                 ) : (
-                  <div className="language-grid" role="group" aria-label="OCR languages">
-                    {[...new Set([...settings.ocrLanguages, ...ocrInstalled])].map((code) => (
-                      <label key={code} className="check-label">
-                        <input
-                          type="checkbox"
-                          checked={settings.ocrLanguages.includes(code)}
-                          disabled={
-                            settings.ocrLanguages.length === 1 &&
-                            settings.ocrLanguages.includes(code)
-                          }
-                          onChange={(e) => toggleLanguage(code, e.target.checked)}
-                        />
-                        {languageName(code)}
-                        {native && !ocrInstalled.includes(code) && <small>not installed</small>}
-                      </label>
-                    ))}
-                  </div>
+                  <>
+                    <div className="language-grid" role="group" aria-label="OCR languages">
+                      {[
+                        ...new Set([
+                          ...settings.ocrLanguages,
+                          ...installed.map((language) => language.code),
+                        ]),
+                      ].map((code) => {
+                        const language = installed.find((l) => l.code === code);
+                        return (
+                          <div key={code} className="language-row">
+                            <label className="check-label">
+                              <input
+                                type="checkbox"
+                                checked={settings.ocrLanguages.includes(code)}
+                                disabled={
+                                  settings.ocrLanguages.length === 1 &&
+                                  settings.ocrLanguages.includes(code)
+                                }
+                                onChange={(e) => toggleLanguage(code, e.target.checked)}
+                              />
+                              {languageName(code)}
+                              {native && !language && <small>not installed</small>}
+                            </label>
+                            {language?.removable && (
+                              <IconButton
+                                label={`Remove ${languageName(code)}`}
+                                icon={X}
+                                size={13}
+                                onClick={() => void dropLanguage(language)}
+                              />
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                    {available.length > 0 && (
+                      <>
+                        <h4 className="language-heading">Download more languages</h4>
+                        <p className="muted">
+                          Fetched once from the Tesseract project on GitHub and checked before use.
+                          Nothing else leaves your device.
+                        </p>
+                        <div
+                          className="language-grid"
+                          role="group"
+                          aria-label="Downloadable OCR languages"
+                        >
+                          {available.map((language) => {
+                            const progress = downloads[language.code];
+                            return (
+                              <button
+                                key={language.code}
+                                type="button"
+                                className="language-download"
+                                disabled={progress !== undefined}
+                                aria-label={`Download ${languageName(language.code)}`}
+                                onClick={() => void fetchLanguage(language)}
+                              >
+                                <Download size={13} />
+                                <span>{languageName(language.code)}</span>
+                                <small>
+                                  {progress === undefined
+                                    ? megabytes(language.size)
+                                    : `${Math.round(progress * 100)}%`}
+                                </small>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </>
+                    )}
+                  </>
                 )}
               </section>
               <section className="settings-card danger-zone">

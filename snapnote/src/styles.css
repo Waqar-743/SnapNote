@@ -1036,6 +1036,44 @@ h1 {
   grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
   gap: 4px 12px;
 }
+.language-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  min-height: 28px;
+}
+.language-heading {
+  margin-top: 6px;
+  font-size: 13px;
+}
+.language-download {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 9px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--card);
+  font-size: 13px;
+  font-weight: 600;
+  text-align: left;
+}
+.language-download span {
+  flex: 1;
+}
+.language-download small {
+  color: var(--muted);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+.language-download:hover:not(:disabled) {
+  border-color: var(--olive);
+}
+.language-download:disabled {
+  border-color: var(--olive);
+  background: var(--olive-soft);
+}
 .sync-row {
   align-items: flex-end;
 }
