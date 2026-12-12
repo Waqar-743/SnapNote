@@ -2,27 +2,31 @@
 # recognition works without a separate install. Run before `tauri build`
 # with `--config scripts/tauri.ocr.conf.json`.
 #
-# Engine: the UB Mannheim build installed by Chocolatey (Apache-2.0).
+# Engine: the lean static build from scripts/build-tesseract.ps1 when present,
+# otherwise the UB Mannheim build installed by Chocolatey (Apache-2.0).
 # Languages: compact "fast" LSTM models from tesseract-ocr/tessdata_fast.
 $ErrorActionPreference = 'Stop'
 $languages = 'eng', 'urd', 'ara', 'hin', 'fra', 'deu', 'spa', 'por', 'chi_sim'
 $models = 'https://github.com/tesseract-ocr/tessdata_fast/raw/4.1.0'
 $source = 'C:\Program Files\Tesseract-OCR'
 $target = Join-Path $PSScriptRoot '..\src-tauri\resources\tesseract'
+$lean = Join-Path $PSScriptRoot '..\.ocr-build'
 
 if (-not (Test-Path "$source\tesseract.exe")) {
   choco install tesseract -y --no-progress
 }
 Remove-Item $target -Recurse -Force -ErrorAction SilentlyContinue
 New-Item -ItemType Directory -Force "$target\tessdata" | Out-Null
-# Only the DLLs tesseract.exe loads: the install folder also holds the much
-# larger libraries of Tesseract's training tools, which OCR never uses.
-$dlls = python "$PSScriptRoot\dll-closure.py" "$source\tesseract.exe"
-if ($LASTEXITCODE -ne 0 -or -not $dlls) { throw 'Could not list the DLLs tesseract.exe needs.' }
-Copy-Item "$source\tesseract.exe" $target
-$dlls | ForEach-Object { Copy-Item (Join-Path $source $_) $target }
-$skipped = (Get-ChildItem $source -Filter *.dll | Where-Object Name -NotIn $dlls | Measure-Object Length -Sum).Sum / 1MB
-Write-Output ("Bundling {0} engine DLLs; leaving out {1:N1} MB of DLLs OCR does not load." -f @($dlls).Count, $skipped)
+$engine = if (Test-Path "$lean\tesseract.exe") { $lean } else { $source }
+Write-Output "Bundling the Tesseract engine from $engine"
+# Only the DLLs tesseract.exe loads (none for the lean build): the install
+# folder also holds larger libraries that OCR never uses.
+$dlls = @(python "$PSScriptRoot\dll-closure.py" "$engine\tesseract.exe")
+if ($LASTEXITCODE -ne 0) { throw 'Could not list the DLLs tesseract.exe needs.' }
+Copy-Item "$engine\tesseract.exe" $target
+$dlls | Where-Object { $_ } | ForEach-Object { Copy-Item (Join-Path $engine $_) $target }
+Write-Output ("Bundling {0} engine DLLs." -f @($dlls | Where-Object { $_ }).Count)
+if (Test-Path "$engine\licenses") { Copy-Item "$engine\licenses" $target -Recurse }
 Copy-Item "$source\tessdata\configs" "$target\tessdata" -Recurse
 Get-ChildItem $source -File | Where-Object Name -Match '^(LICENSE|COPYING|AUTHORS)' |
   Copy-Item -Destination $target
