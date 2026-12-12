@@ -116,6 +116,12 @@ npm ci
 npm run tauri dev
 ```
 
+Commits are credited to the repository owner only. Turn on the hook that refuses AI co-author lines (CI checks every push too):
+
+```bash
+git config core.hooksPath .githooks
+```
+
 Validation & production build commands:
 
 ```bash
