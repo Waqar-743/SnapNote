@@ -7,10 +7,19 @@ on:
     branches: [main]
     tags:
       - "v*"
+  # Publishing a release on GitHub (Releases → Draft a new release) builds the
+  # installers and attaches them to it, even when the tag was made there.
+  release:
+    types: [published]
   workflow_dispatch:
 
 permissions:
   contents: write
+
+# A tag made by publishing a release can also arrive as a tag push: build once.
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   build-windows:
