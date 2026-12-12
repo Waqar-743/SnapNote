@@ -1,0 +1,13 @@
+#!/bin/sh
+# Contributor rule: commits in this repository are credited to the
+# repository owner alone. Refuse messages that add AI tools as co-authors
+# or carry their session links. Enable with: git config core.hooksPath .githooks
+if grep -Eiq '^(co-authored-by:.*(claude|anthropic)|claude-session:)|generated with \[?claude' "$1"; then
+  echo "commit-msg: remove the Claude/Anthropic co-author, session or attribution line." >&2
+  exit 1
+fi
+case "$(git var GIT_AUTHOR_IDENT)" in
+  *[Cc]laude*|*[Aa]nthropic*)
+    echo "commit-msg: commit as the repository owner, not as Claude/Anthropic." >&2
+    exit 1 ;;
+esac
