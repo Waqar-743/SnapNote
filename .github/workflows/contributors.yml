@@ -1,0 +1,35 @@
+name: Contributor rule
+
+# Every commit is credited to the repository owner alone: no AI tool appears
+# as an author, committer, or co-author.
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Check commit authors and trailers
+        env:
+          BEFORE: ${{ github.event.before || github.event.pull_request.base.sha }}
+        run: |
+          if [ -n "$BEFORE" ] && git cat-file -e "$BEFORE" 2>/dev/null && [ "$BEFORE" != 0000000000000000000000000000000000000000 ]; then
+            range="$BEFORE..HEAD"
+          else
+            range="HEAD"
+          fi
+          bad=$(git log --format='%H%n%an <%ae>%n%cn <%ce>%n%B%n---' "$range" |
+            grep -Ein '^(co-authored-by:.*(claude|anthropic)|claude-session:)|generated with \[?claude|^[^<]*(claude|anthropic)[^<]* <|<[^>]*anthropic\.com>' || true)
+          if [ -n "$bad" ]; then
+            echo "::error::Commits must not credit Claude or Anthropic as a contributor."
+            echo "$bad"
+            exit 1
+          fi
+          echo "All commits in $range are credited to the repository owner."
