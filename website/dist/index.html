@@ -48,8 +48,8 @@
             "mainEntity": [
               { "@type": "Question", "name": "Is SnapNote really free?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. SnapNote is free with no account, no ads, no trial and no paid tier. The source code is public on GitHub." } },
               { "@type": "Question", "name": "Does anything I copy leave my PC?", "acceptedAnswer": { "@type": "Answer", "text": "No. SnapNote has no servers and no telemetry. Clips and notes are stored on your PC. Optional sync goes directly between your own PCs on your local network, encrypted with your passphrase." } },
-              { "@type": "Question", "name": "Do I need to install anything else?", "acceptedAnswer": { "@type": "Answer", "text": "No. The installer is self-contained: no Visual C++ runtime and no separate OCR engine. Tesseract OCR with nine languages is included." } },
-              { "@type": "Question", "name": "Which languages can it read in screenshots?", "acceptedAnswer": { "@type": "Answer", "text": "English, Urdu, Arabic, Hindi, French, German, Spanish, Portuguese and Chinese (Simplified), entirely offline. Pick one or several in Settings." } },
+              { "@type": "Question", "name": "Do I need to install anything else?", "acceptedAnswer": { "@type": "Answer", "text": "No. The installer is self-contained: no Visual C++ runtime and no separate OCR engine. Tesseract OCR with English is included; other languages are an optional one-click download in Settings." } },
+              { "@type": "Question", "name": "Which languages can it read in screenshots?", "acceptedAnswer": { "@type": "Answer", "text": "English is built in. Download any of 20 more in Settings, including Urdu, Arabic, Hindi, Bengali, Chinese, Japanese, Korean, Russian, Turkish, French, German and Spanish. Each is a small one-time download; reading itself always happens offline on your PC." } },
               { "@type": "Question", "name": "How do snippets expand in other apps?", "acceptedAnswer": { "@type": "Answer", "text": "Give a clip an abbreviation such as sig, type it anywhere and press Ctrl+Alt+E. SnapNote swaps it for the full text and puts your clipboard back." } },
               { "@type": "Question", "name": "How does sync work without a cloud?", "acceptedAnswer": { "@type": "Answer", "text": "Set the same passphrase on two PCs, allow sync on one and enter its address on the other. Data travels only over your local network, end-to-end encrypted with AES-256-GCM." } },
               { "@type": "Question", "name": "Why does Windows SmartScreen warn on first install?", "acceptedAnswer": { "@type": "Answer", "text": "The installers are not code-signed. Every release is built in public on GitHub Actions and ships SHA-256 checksums you can verify." } }
@@ -172,7 +172,7 @@
           <div><strong class="c-coral">$0</strong><span>Free forever, no paid tier</span></div>
           <div><strong>0 bytes</strong><span>sent to any cloud</span></div>
           <div><strong class="c-violet">Alt + X</strong><span>from any app, any time</span></div>
-          <div><strong>9 languages</strong><span>read from images, offline</span></div>
+          <div><strong>21 languages</strong><span>read from images, offline</span></div>
         </div>
       </section>
 
@@ -257,11 +257,11 @@ Waqar Ahmed · SnapNote</span></div>
             <article class="tile span-2 amber reveal">
               <span class="tag t-ink">Offline OCR</span>
               <h3>Read text in any screenshot</h3>
-              <p>Copy a screenshot and the words inside become <strong>searchable and copyable</strong> — in nine languages, with <strong>no internet</strong>.</p>
+              <p>Copy a screenshot and the words inside become <strong>searchable and copyable</strong> — with <strong>no internet</strong>. English is built in; <strong>20 more languages</strong> are one click away.</p>
               <div class="visual langs" aria-label="Languages">
                 <span lang="en">Hello</span><span lang="ur">سلام</span><span lang="ar">مرحبا</span>
                 <span lang="hi">नमस्ते</span><span lang="zh">你好</span><span lang="fr">Bonjour</span>
-                <span lang="de">Hallo</span><span lang="es">Hola</span><span lang="pt">Olá</span>
+                <span lang="de">Hallo</span><span lang="es">Hola</span><span lang="ja">こんにちは</span>
               </div>
             </article>
 
@@ -331,7 +331,7 @@ Waqar Ahmed · SnapNote</span></div>
           <ol class="steps">
             <li class="reveal">
               <h3>Install</h3>
-              <p>Run the free installer. <strong>No account, no sign-up, nothing else to download</strong> — OCR is included.</p>
+              <p>Run the free installer. <strong>No account, no sign-up, nothing else to install</strong> — OCR is included.</p>
             </li>
             <li class="reveal">
               <h3>Copy as usual</h3>
@@ -380,7 +380,7 @@ Waqar Ahmed · SnapNote</span></div>
                 <tr><th scope="row">Keeps your history</th><td class="yes">Everything, searchable</td><td class="no">Only the last copy</td><td class="yes">Yes</td></tr>
                 <tr><th scope="row">Paste into any app from the keyboard</th><td class="yes">Alt + X, Enter</td><td class="no">No</td><td class="meh">Varies</td></tr>
                 <tr><th scope="row">Snippets that expand anywhere</th><td class="yes">Built in</td><td class="no">No</td><td class="meh">Often a paid extra</td></tr>
-                <tr><th scope="row">Read text in images</th><td class="yes">9 languages, offline</td><td class="no">No</td><td class="meh">Usually online</td></tr>
+                <tr><th scope="row">Read text in images</th><td class="yes">21 languages, offline</td><td class="no">No</td><td class="meh">Usually online</td></tr>
                 <tr><th scope="row">Account required</th><td class="yes">Never</td><td class="yes">No</td><td class="no">Usually</td></tr>
                 <tr><th scope="row">Where your data lives</th><td class="yes">Only on your PC</td><td class="yes">On your PC</td><td class="no">On their servers</td></tr>
                 <tr><th scope="row">Sync between your devices</th><td class="yes">Encrypted, local network</td><td class="no">No</td><td class="meh">Through the cloud</td></tr>
@@ -418,7 +418,7 @@ Waqar Ahmed · SnapNote</span></div>
             <div><dt>Works on</dt><dd>Windows 10 &amp; 11, 64-bit</dd></div>
             <div><dt>Price</dt><dd class="c-amber">Free</dd></div>
             <div><dt>Account</dt><dd>Not needed</dd></div>
-            <div><dt>Included</dt><dd>OCR in 9 languages</dd></div>
+            <div><dt>Included</dt><dd>OCR in English, 20 more on demand</dd></div>
             <div><dt>Your data</dt><dd>Stays on your PC</dd></div>
           </dl>
         </div>
@@ -441,11 +441,11 @@ Waqar Ahmed · SnapNote</span></div>
             </details>
             <details>
               <summary>Do I need to install anything else?</summary>
-              <p>No. The installer is self-contained: no Visual C++ runtime and no separate OCR engine. <a href="https://github.com/tesseract-ocr/tesseract">Tesseract OCR</a> with nine languages is included.</p>
+              <p>No. The installer is self-contained: no Visual C++ runtime and no separate OCR engine. <a href="https://github.com/tesseract-ocr/tesseract">Tesseract OCR</a> with English is included; other languages are an optional one-click download in Settings.</p>
             </details>
             <details>
               <summary>Which languages can it read in screenshots?</summary>
-              <p>English, Urdu, Arabic, Hindi, French, German, Spanish, Portuguese and Chinese (Simplified), <strong>entirely offline</strong>. Pick one or several in Settings.</p>
+              <p>English is built in. Download any of <strong>20 more</strong> in Settings, including Urdu, Arabic, Hindi, Bengali, Chinese, Japanese, Korean, Russian, Turkish, French, German and Spanish. Each is a small one-time download; reading itself always happens <strong>offline on your PC</strong>.</p>
             </details>
             <details>
               <summary>How do snippets expand in other apps?</summary>
