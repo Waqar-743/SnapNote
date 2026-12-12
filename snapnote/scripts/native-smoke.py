@@ -808,6 +808,18 @@ try:
     print('OCR languages:', ', '.join(invoke('ocr_languages')), flush=True)
     record('Settings lists the installed OCR languages by name')
 
+    click('[aria-label="Download Persian"]')
+    wait('return Array.from(document.querySelectorAll("[aria-label=\'OCR languages\'] label")).some(l=>l.textContent.includes("Persian") && l.querySelector("input").checked)', timeout=120)
+    js('document.querySelector("[aria-label=\'Downloadable OCR languages\']").scrollIntoView({block:"center"});')
+    (ARTIFACTS / 'native-ocr-languages.png').write_bytes(base64.b64decode(command('screenshot', method='GET')))
+    persian = next(l for l in invoke('ocr_catalog') if l['code'] == 'fas')
+    assert persian['installed'] and persian['removable'], persian
+    assert 'fas' in invoke('ocr_languages')
+    click('[aria-label="Remove Persian"]')
+    wait('return !document.querySelector("[aria-label=\'Remove Persian\']") && !!document.querySelector("[aria-label=\'Download Persian\']")')
+    assert 'fas' not in invoke('ocr_languages')
+    record('OCR languages download, verify, and remove from Settings')
+
     try:
         import cryptography  # noqa: F401  (the test peer needs AES-GCM)
     except ImportError:
