@@ -2,10 +2,10 @@
 
 A zero-build static site in `dist/` (one HTML page, one stylesheet, a small script), published to [GitHub Pages](https://waqar-743.github.io/SnapNote/) from `main` by [`deploy-website.yml`](../.github/workflows/deploy-website.yml).
 
-- **Design:** the same "Paper Studio" look as the desktop app — warm paper, olive and amber, serif headings, light and dark themes that follow the system and remember the visitor's choice.
-- **Privacy:** system fonts only and no analytics, so the page makes no third-party requests apart from an optional GitHub API call that shows the latest release tag.
-- **Content:** hero with the desk illustration, real app screenshots (light, dark, Alt+X), feature cards with `assets/art/*.webp` illustrations, keyboard shortcuts, privacy comparison, download with SHA-256 verification, and an FAQ that matches the JSON-LD `FAQPage`.
-- **Screenshots** in `assets/` come from the real app: run the native suite with `SNAPNOTE_PRODUCT_SHOTS=1` (see `snapnote/README.md`) and copy the `product-*.png` files.
+- **Design:** bold ink, amber and coral with heavy system-font headlines, hand-built so it needs no image files. The hero app window, feature visuals, sync and vault drawings are HTML, CSS and inline SVG; `assets/` holds only the logo (`logo.svg`, also the favicon), the touch icon and the share image.
+- **Privacy:** system fonts only and no analytics, so the page makes no third-party requests apart from an optional GitHub API call that shows the latest release version.
+- **Content:** benefit-led hero with a live quick-access mock-up, at-a-glance numbers, problem → solution rows, feature bento (history, paste anywhere, snippet expansion demo, offline OCR, notes, vault, LAN sync, keyboard), three setup steps, shortcuts, a comparison table, download with SHA-256 verification, and an FAQ that matches the JSON-LD `FAQPage`.
+- **Motion:** the quick-access highlight and the snippet-expansion demo animate; both rest in their final state for visitors who prefer reduced motion.
 
 Preview locally:
 
