@@ -718,6 +718,42 @@ async fn ocr_languages(app: tauri::AppHandle) -> Result<Vec<String>, String> {
         .map_err(|e| e.to_string())?
 }
 
+#[tauri::command]
+async fn ocr_catalog(app: tauri::AppHandle) -> Result<Vec<ocr::Language>, String> {
+    tauri::async_runtime::spawn_blocking(move || ocr::catalog(&app))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+/// Receives a downloaded model as the raw request body, its code in the
+/// `language` header.
+#[tauri::command]
+async fn ocr_install_language(
+    app: tauri::AppHandle,
+    request: tauri::ipc::Request<'_>,
+) -> Result<(), String> {
+    let tauri::ipc::InvokeBody::Raw(data) = request.body() else {
+        return Err("Expected the language file.".into());
+    };
+    let code = request
+        .headers()
+        .get("language")
+        .and_then(|v| v.to_str().ok())
+        .ok_or("Missing language code.")?
+        .to_string();
+    let data = data.clone();
+    tauri::async_runtime::spawn_blocking(move || ocr::install(&app, &code, &data))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn ocr_remove_language(app: tauri::AppHandle, language: String) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || ocr::remove(&app, &language))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
 fn main() {
     let capture_shortcut = Shortcut::new(Some(PRIMARY | Modifiers::ALT), Code::KeyC);
     let show_app_shortcut = Shortcut::new(Some(PRIMARY | Modifiers::ALT), Code::KeyO);
@@ -905,6 +941,9 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             extract_text_from_image,
             ocr_languages,
+            ocr_catalog,
+            ocr_install_language,
+            ocr_remove_language,
             sync_listen,
             sync_take,
             sync_reply,
