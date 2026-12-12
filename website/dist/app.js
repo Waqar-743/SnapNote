@@ -1,34 +1,8 @@
 /* SnapNote website — small progressive enhancements. */
-const root = document.documentElement;
-const shot = document.getElementById("shot");
-const SHOTS = {
-  light: ["assets/workspace-light.png", 1180, 800, "SnapNote workspace in the light theme"],
-  dark: ["assets/workspace-dark.png", 1180, 800, "SnapNote workspace in the dark theme"],
-  quick: ["assets/quick-access.png", 560, 640, "SnapNote Alt+X quick-access window"],
-};
-const showShot = (key) => {
-  const [src, width, height, alt] = SHOTS[key];
-  Object.assign(shot, { src, width, height, alt });
-  shot.closest(".window").classList.toggle("is-quick", key === "quick");
-  document.querySelectorAll("[data-shot]").forEach((b) => {
-    b.classList.toggle("on", b.dataset.shot === key);
-    b.setAttribute("aria-pressed", String(b.dataset.shot === key));
-  });
-};
-document.querySelectorAll("[data-shot]").forEach((b) =>
-  b.addEventListener("click", () => showShot(b.dataset.shot)),
-);
-if (root.classList.contains("dark")) showShot("dark");
+const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const wait = (ms) => new Promise((done) => setTimeout(done, ms));
 
-document.getElementById("theme-toggle").addEventListener("click", () => {
-  const dark = root.classList.toggle("dark");
-  try {
-    localStorage.setItem("snapnote-site-theme", dark ? "dark" : "light");
-  } catch {}
-  // Keep the screenshot in step with the page unless quick access is shown.
-  if (!shot.closest(".window").classList.contains("is-quick")) showShot(dark ? "dark" : "light");
-});
-
+// Mobile menu.
 const nav = document.getElementById("site-nav");
 const menu = document.querySelector(".nav-toggle");
 const setMenu = (open) => {
@@ -39,19 +13,20 @@ menu.addEventListener("click", () => setMenu(!nav.classList.contains("open")));
 nav.addEventListener("click", (e) => e.target instanceof HTMLAnchorElement && setMenu(false));
 document.addEventListener("keydown", (e) => e.key === "Escape" && setMenu(false));
 
+// Copy the checksum command.
 const copy = document.getElementById("copy-verify");
 copy.addEventListener("click", async () => {
   try {
     await navigator.clipboard.writeText(document.getElementById("verify-cmd").textContent);
-    copy.textContent = "Copied";
+    copy.textContent = "Copied ✓";
   } catch {
     copy.textContent = "Select & copy";
   }
   setTimeout(() => (copy.textContent = "Copy"), 1800);
 });
 
-// Gentle reveal as sections scroll into view.
-if (!matchMedia("(prefers-reduced-motion: reduce)").matches && "IntersectionObserver" in window) {
+// Reveal blocks as they scroll into view.
+if (!calm && "IntersectionObserver" in window) {
   const observer = new IntersectionObserver(
     (entries) =>
       entries.forEach((entry) => {
@@ -59,15 +34,54 @@ if (!matchMedia("(prefers-reduced-motion: reduce)").matches && "IntersectionObse
         entry.target.classList.add("in");
         observer.unobserve(entry.target);
       }),
-    { rootMargin: "0px 0px -40px" },
+    { rootMargin: "0px 0px -60px" },
   );
-  document.querySelectorAll(".features article, .window, .compare, details").forEach((el) => {
-    el.classList.add("reveal");
-    observer.observe(el);
-  });
+  document.querySelectorAll(".reveal").forEach((el) => observer.observe(el));
+} else {
+  document.querySelectorAll(".reveal").forEach((el) => el.classList.add("in"));
 }
 
-// Show the latest release tag; download links always point at /releases/latest.
+// Hero: walk the highlight through the quick-access clips, like arrow keys.
+const clips = [...document.querySelectorAll("[data-clips] .clip")];
+if (!calm && clips.length) {
+  let at = 0;
+  setInterval(() => {
+    clips[at].classList.remove("on");
+    at = (at + 1) % clips.length;
+    clips[at].classList.add("on");
+  }, 1900);
+}
+
+// Snippet expansion: type "sig", press Ctrl+Alt+E, watch it expand.
+const editor = document.querySelector("[data-expand]");
+const keys = document.querySelector("[data-expand-keys]");
+if (!calm && editor && keys) {
+  const intro = "Thanks for your time today!\n";
+  const full = "Kind regards,\nWaqar Ahmed · SnapNote";
+  const render = (abbr, out) => {
+    editor.textContent = intro;
+    if (abbr) editor.append(Object.assign(document.createElement("span"), { className: "abbr", textContent: abbr }));
+    if (out) editor.append(Object.assign(document.createElement("span"), { className: "out", textContent: out }));
+  };
+  (async () => {
+    for (;;) {
+      render("", "");
+      await wait(900);
+      for (const end of [1, 2, 3]) {
+        render("sig".slice(0, end), "");
+        await wait(240);
+      }
+      await wait(700);
+      keys.classList.add("pressed");
+      await wait(380);
+      keys.classList.remove("pressed");
+      render("", full);
+      await wait(3400);
+    }
+  })();
+}
+
+// Show the latest release; download links always point at /releases/latest.
 fetch("https://api.github.com/repos/Waqar-743/SnapNote/releases/latest", {
   headers: { Accept: "application/vnd.github+json" },
   signal: AbortSignal.timeout(5000),
@@ -75,8 +89,9 @@ fetch("https://api.github.com/repos/Waqar-743/SnapNote/releases/latest", {
   .then((r) => (r.ok ? r.json() : null))
   .then((release) => {
     const tag = release?.tag_name;
-    if (typeof tag !== "string") return;
-    document.querySelector("[data-release-version]").textContent = `Download SnapNote ${tag}`;
-    document.querySelector("[data-release-pill]").textContent = `${tag} · Windows 10 & 11 · Free`;
+    if (typeof tag !== "string" || !/^v?\d+(\.\d+)*$/.test(tag)) return;
+    const version = tag.replace(/^v/, "");
+    document.querySelector("[data-release-version]").textContent = version;
+    document.querySelector("[data-release-title]").textContent = `Get SnapNote ${version} for Windows — free.`;
   })
   .catch(() => {}); // Keep the static labels when offline.
