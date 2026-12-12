@@ -1,8 +1,8 @@
 <p align="center">
   <a href="https://waqar-743.github.io/SnapNote/">
     <picture>
-      <source media="(prefers-color-scheme: dark)" srcset="website/dist/assets/icon-dark.png">
-      <img src="website/dist/assets/icon-light.png" alt="SnapNote — Private Clipboard Manager and Notes Workspace for Windows" width="88">
+      <source media="(prefers-color-scheme: dark)" srcset="docs/images/icon-dark.png">
+      <img src="docs/images/icon-light.png" alt="SnapNote — Private Clipboard Manager and Notes Workspace for Windows" width="88">
     </picture>
   </a>
 </p>
@@ -34,8 +34,8 @@
 <p align="center">
   <a href="https://waqar-743.github.io/SnapNote/#top">
     <picture>
-      <source media="(prefers-color-scheme: dark)" srcset="website/dist/assets/workspace-dark.png">
-      <img src="website/dist/assets/workspace-light.png" alt="SnapNote workspace showing searchable clipboard cards, folders, snippets, and rich notes" width="880">
+      <source media="(prefers-color-scheme: dark)" srcset="docs/images/workspace-dark.png">
+      <img src="docs/images/workspace-light.png" alt="SnapNote workspace showing searchable clipboard cards, folders, snippets, and rich notes" width="880">
     </picture>
   </a>
 </p>
