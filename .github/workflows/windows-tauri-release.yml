@@ -98,6 +98,18 @@ jobs:
           path: ${{ runner.temp }}/snapnote-windows-validation/
           if-no-files-found: warn
 
+      - name: Restore the lean Tesseract build
+        id: lean-ocr
+        uses: actions/cache@v4
+        with:
+          path: snapnote/.ocr-build
+          key: lean-tesseract-${{ hashFiles('snapnote/scripts/build-tesseract.ps1', 'snapnote/scripts/triplets/**') }}
+
+      - name: Build a lean Tesseract engine
+        if: steps.lean-ocr.outputs.cache-hit != 'true'
+        shell: pwsh
+        run: ./scripts/build-tesseract.ps1
+
       - name: Bundle Tesseract OCR engine and languages
         shell: pwsh
         run: ./scripts/bundle-tesseract.ps1
