@@ -6,7 +6,8 @@
 # otherwise the UB Mannheim build installed by Chocolatey (Apache-2.0).
 # Languages: compact "fast" LSTM models from tesseract-ocr/tessdata_fast.
 $ErrorActionPreference = 'Stop'
-$languages = 'eng', 'urd', 'ara', 'hin', 'fra', 'deu', 'spa', 'por', 'chi_sim'
+# English ships with the app; Settings downloads the rest on demand.
+$languages = @('eng')
 $models = 'https://github.com/tesseract-ocr/tessdata_fast/raw/4.1.0'
 $source = 'C:\Program Files\Tesseract-OCR'
 $target = Join-Path $PSScriptRoot '..\src-tauri\resources\tesseract'
