@@ -59,7 +59,7 @@ You copy a useful command, a paragraph from an article, a screenshot, or a messa
 - **Paste Into the App You're Using** — Send any clip straight into the app you were working in, paste the clipboard as plain text with `Ctrl + Alt + V`, and drive Quick Access entirely from the keyboard (`↑ ↓`, `Enter`, `Ctrl + 1…9`).
 - **Snippet Expansion Everywhere** — Give a snippet an abbreviation like `sig`, type it in any app and press `Ctrl + Alt + E` to expand it. `date`, `time` and `clipboard` work out of the box.
 - **Notes You Can Take Anywhere** — Export a note as Markdown or print it to PDF, add any clip to the open note, and read code with syntax highlighting in notes and clips.
-- **Built-In Image Tools & Offline OCR** — Crop and annotate screenshots, pin reference images above other windows, and extract searchable text locally with the bundled [Tesseract OCR](https://github.com/tesseract-ocr/tesseract) engine in English, Urdu, Arabic, Hindi, French, German, Spanish, Portuguese and Chinese.
+- **Built-In Image Tools & Offline OCR** — Crop and annotate screenshots, pin reference images above other windows, and extract searchable text locally with the bundled [Tesseract OCR](https://github.com/tesseract-ocr/tesseract) engine. English is built in; download any of 20 more languages (Urdu, Arabic, Hindi, Chinese, Japanese, Korean, Russian, French, German, Spanish and others) from Settings when you need them.
 - **Optional AES-256 Vault & Encrypted Backups** — Lock the local workspace at rest with AES-256-GCM + PBKDF2-SHA256, lock automatically when idle or with Windows, auto-delete old clips, and export or merge-import plain or password-encrypted JSON backups anytime.
 - **Encrypted Sync Without a Cloud** — Optionally sync clips and notes between your own PCs on the same local network, end-to-end encrypted with a passphrase only you know.
 
@@ -98,10 +98,10 @@ Prebuilt, self-contained **Windows 10 & 11 (x64)** installers are compiled and v
 
 SnapNote is **local-first by design** — see the full pledge on the [SnapNote Privacy page](https://waqar-743.github.io/SnapNote/#privacy):
 
-- **Zero accounts, zero servers, zero telemetry.** SnapNote works completely offline and never uploads clips, notes, or screenshots. Optional device-to-device sync stays on your local network and is encrypted with your own passphrase.
+- **Zero accounts, zero servers, zero telemetry.** SnapNote works completely offline and never uploads clips, notes, or screenshots. It only goes online when you choose to download an OCR language. Optional device-to-device sync stays on your local network and is encrypted with your own passphrase.
 - **Transactional local storage.** Workspace data lives inside IndexedDB within the app's device profile (`come.codespace.snapnote`), preserving legacy note migration and recovery safety.
 - **Optional AES-256-GCM encryption.** Enabling vault encryption rewrites stored data with AES-256-GCM and PBKDF2-SHA256, then removes legacy plaintext copies after confirmation. Locking immediately pauses capture and closes pinned image windows.
-- **Local-only OCR.** Screenshot text extraction runs entirely on your PC with the Tesseract engine bundled in the installer.
+- **Local-only OCR.** Screenshot text extraction runs entirely on your PC with the Tesseract engine bundled in the installer. Extra languages are fetched from the Tesseract project only when you ask, and their size and SHA-256 are checked before use.
 
 ## Build From Source
 

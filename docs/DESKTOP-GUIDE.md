@@ -22,7 +22,7 @@ Select an image for **Extract text**, **Edit image**, or **Pin to screen**. Extr
 
 Use the trash button beside an image clip's copy button to delete it, then confirm. In Notes, **Delete image** under a pasted image removes that image from the note; **Undo** restores it. Clips and embedded note images are independent copies.
 
-OCR works locally with the Tesseract engine bundled in the installer. Choose the languages to read in **Settings → Text recognition**: English, Urdu, Arabic, Hindi, French, German, Spanish, Portuguese and Chinese (Simplified) are included; select several for mixed-language images. Development builds use a Tesseract installation on `PATH` instead.
+OCR works locally with the Tesseract engine bundled in the installer. English is built in. **Settings → Text recognition → Download more languages** adds any of 20 others (Arabic, Bengali, Chinese Simplified and Traditional, Dutch, French, German, Hindi, Indonesian, Italian, Japanese, Korean, Persian, Portuguese, Punjabi, Russian, Spanish, Turkish, Urdu, Vietnamese), between 0.4 and 6 MB each. SnapNote fetches the file once from the Tesseract project on GitHub, checks its size and SHA-256 and selects it; the **×** beside a downloaded language removes it again. Select several languages for mixed-language images. Development builds use a Tesseract installation on `PATH` and also offer its installed languages.
 
 ## Keep writing in notes
 
@@ -55,4 +55,4 @@ Optional workspace encryption protects the stored notes and clips with a passwor
 
 SnapNote can sync clips, notes, folders and sessions between two of your PCs on the same local network, with no cloud in between. In **Settings → Sync between your devices**, enter the same **sync passphrase** on both PCs. On one, turn on **Allow sync with this device** and note the address it shows. On the other, enter that address and select **Sync now**, or turn on **Sync automatically** (every five minutes). Everything sent is encrypted with AES-256-GCM using your passphrase; a device with the wrong passphrase gets nothing. Edits and deletions merge both ways, newest change wins. Windows may ask you to allow SnapNote through the firewall the first time (port 47321).
 
-The offline core makes no account, cloud or telemetry requests. The app currently has no per-app exclusions; the tray keeps it reachable without a visible window.
+The offline core makes no account, cloud or telemetry requests. The only download is an OCR language you choose in Settings. The app currently has no per-app exclusions; the tray keeps it reachable without a visible window.
