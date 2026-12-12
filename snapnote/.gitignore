@@ -24,3 +24,6 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Lean Tesseract built by scripts/build-tesseract.ps1
+.ocr-build/
